@@ -1,0 +1,446 @@
+package com.happypuppy.simplebreathe.feature.session
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.simplebreathe.R
+import com.happypuppy.simplebreathe.core.ui.theme.DurationFormatters
+import com.happypuppy.simplebreathe.core.ui.theme.ExerciseColors
+import com.happypuppy.simplebreathe.domain.engine.BreathHoldPhase
+import com.happypuppy.simplebreathe.domain.engine.SessionPhase
+
+@Composable
+fun BreathingSessionScreen(
+    exerciseId: Long,
+    cyclesOverride: Int,
+    viewModel: BreathingSessionViewModel,
+    onExit: () -> Unit,
+) {
+    LaunchedEffect(exerciseId, cyclesOverride) {
+        viewModel.startSession(exerciseId = exerciseId, cyclesOverride = cyclesOverride)
+    }
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showAmbientSheet by remember { mutableStateOf(false) }
+
+    val handleExit = {
+        viewModel.cancelAndCleanup()
+        onExit()
+    }
+
+    BackHandler(onBack = handleExit)
+
+    LaunchedEffect(state.isEndedByExternalStop) {
+        if (state.isEndedByExternalStop) {
+            onExit()
+        }
+    }
+
+    val context = LocalContext.current
+    DisposableEffect(state.isActiveForWakeLock) {
+        val window = (context as? Activity)?.window
+        if (state.isActiveForWakeLock) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.cancelAndCleanup()
+        }
+    }
+
+    val baseColor = Color(state.exercise?.colorArgb ?: ExerciseColors.defaultArgb)
+    val darkerColor = Color(
+        red = (baseColor.red * 0.65f).coerceIn(0f, 1f),
+        green = (baseColor.green * 0.65f).coerceIn(0f, 1f),
+        blue = (baseColor.blue * 0.65f).coerceIn(0f, 1f),
+        alpha = 1f,
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(baseColor, darkerColor)))
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Top bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = handleExit,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = Color.White,
+                    )
+                }
+
+                Text(
+                    text = state.exercise?.name.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                )
+
+                IconButton(
+                    onClick = viewModel::toggleMute,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = if (state.isMuted) {
+                            Icons.AutoMirrored.Outlined.VolumeOff
+                        } else {
+                            Icons.AutoMirrored.Outlined.VolumeUp
+                        },
+                        contentDescription = stringResource(
+                            if (state.isMuted) R.string.cd_unmute_audio else R.string.cd_mute_audio,
+                        ),
+                        tint = Color.White,
+                    )
+                }
+
+                IconButton(
+                    onClick = { showAmbientSheet = true },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MusicNote,
+                        contentDescription = stringResource(R.string.cd_ambient_sound),
+                        tint = if (state.preferences.natureSoundId != null) {
+                            Color.White
+                        } else {
+                            Color.White.copy(alpha = 0.7f)
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(0.5f))
+
+            // Instruction headline
+            val instructionText = if (state.isBreathHoldTest) {
+                holdInstruction(state.holdState.phase)
+            } else if (state.breathingState.isPaused) {
+                stringResource(R.string.session_paused)
+            } else {
+                breathingInstruction(state.breathingState.phase)
+            }
+
+            Text(
+                text = instructionText,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Center breathing visual
+            if (state.isBreathHoldTest) {
+                val hold = state.holdState
+                val motion = when (hold.phase) {
+                    BreathHoldPhase.PREP_INHALE, BreathHoldPhase.DEEP_BREATH -> VisualBreathMotion.EXPANDING
+                    BreathHoldPhase.PREP_EXHALE -> VisualBreathMotion.CONTRACTING
+                    BreathHoldPhase.HOLDING -> VisualBreathMotion.HOLD_FULL
+                    BreathHoldPhase.COMPLETED -> VisualBreathMotion.COMPLETED
+                    BreathHoldPhase.IDLE, BreathHoldPhase.RELAX -> VisualBreathMotion.REST
+                }
+                val primaryText = when (hold.phase) {
+                    BreathHoldPhase.HOLDING, BreathHoldPhase.COMPLETED ->
+                        DurationFormatters.formatStopwatch(hold.holdElapsedMs)
+                    BreathHoldPhase.IDLE -> ""
+                    else -> if (state.preferences.hideCountdown) {
+                        ""
+                    } else {
+                        hold.remainingPhaseSeconds.toString()
+                    }
+                }
+                val secondaryText = when {
+                    hold.phase == BreathHoldPhase.COMPLETED ->
+                        stringResource(
+                            R.string.session_hold_result,
+                            DurationFormatters.formatHoldSeconds(hold.holdElapsedMs / 1000.0),
+                        )
+                    hold.phase == BreathHoldPhase.PREP_INHALE || hold.phase == BreathHoldPhase.PREP_EXHALE ->
+                        if (state.preferences.hideCycleIndicator || hold.totalPrepCycles == 0) {
+                            null
+                        } else {
+                            stringResource(
+                                R.string.session_prep_progress,
+                                hold.currentPrepCycle,
+                                hold.totalPrepCycles,
+                            )
+                        }
+                    else -> null
+                }
+
+                BreathingCanvas(
+                    motion = motion,
+                    phaseProgress = hold.phaseProgress,
+                    overallProgress = hold.phaseProgress,
+                    centerPrimaryText = primaryText,
+                    centerSecondaryText = secondaryText,
+                    accessibilityLabel = "$instructionText $primaryText",
+                )
+            } else {
+                val br = state.breathingState
+                val motion = when (br.phase) {
+                    SessionPhase.INHALE -> VisualBreathMotion.EXPANDING
+                    SessionPhase.HOLD_IN -> VisualBreathMotion.HOLD_FULL
+                    SessionPhase.EXHALE -> VisualBreathMotion.CONTRACTING
+                    SessionPhase.HOLD_OUT -> VisualBreathMotion.HOLD_EMPTY
+                    SessionPhase.COMPLETED -> VisualBreathMotion.COMPLETED
+                    SessionPhase.IDLE, SessionPhase.RELAX, SessionPhase.FOCUS -> VisualBreathMotion.REST
+                }
+                val overallProgress = if (br.totalPlannedMs > 0L) {
+                    br.elapsedActiveMs.toFloat() / br.totalPlannedMs.toFloat()
+                } else {
+                    0f
+                }
+                val primaryText = when {
+                    br.phase == SessionPhase.COMPLETED -> ""
+                    br.phase == SessionPhase.IDLE -> ""
+                    state.preferences.hideCountdown -> ""
+                    else -> br.remainingPhaseSeconds.toString()
+                }
+                val secondaryText = when {
+                    br.phase == SessionPhase.COMPLETED ->
+                        stringResource(
+                            R.string.session_completed_summary,
+                            DurationFormatters.formatCompactDuration(br.totalPlannedMs / 1000.0),
+                        )
+                    else -> null
+                }
+
+                BreathingCanvas(
+                    motion = motion,
+                    phaseProgress = br.phaseProgress,
+                    overallProgress = overallProgress,
+                    centerPrimaryText = primaryText,
+                    centerSecondaryText = secondaryText,
+                    accessibilityLabel = "$instructionText $primaryText",
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Cycle & Timer telemetry row (honors settings toggles)
+            if (!state.isBreathHoldTest && state.breathingState.phase != SessionPhase.IDLE) {
+                val br = state.breathingState
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!state.preferences.hideCycleIndicator && br.currentCycle > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.session_cycle_progress,
+                                br.currentCycle,
+                                br.totalCycles,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.9f),
+                        )
+                    }
+                    if (!state.preferences.hideTimer && br.totalPlannedMs > 0L) {
+                        Text(
+                            text = "${DurationFormatters.formatMinutesSeconds(br.elapsedActiveMs)} / " +
+                                DurationFormatters.formatMinutesSeconds(br.totalPlannedMs),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.9f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Bottom action controls
+            val isCompleted = if (state.isBreathHoldTest) {
+                state.holdState.phase == BreathHoldPhase.COMPLETED
+            } else {
+                state.breathingState.phase == SessionPhase.COMPLETED
+            }
+
+            when {
+                isCompleted -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = viewModel::repeatSession,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        ) {
+                            Icon(Icons.Outlined.Replay, contentDescription = null)
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(stringResource(R.string.action_repeat))
+                        }
+                        Button(
+                            onClick = handleExit,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = baseColor,
+                            ),
+                        ) {
+                            Icon(Icons.Outlined.Check, contentDescription = null)
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(stringResource(R.string.action_done))
+                        }
+                    }
+                }
+
+                state.isBreathHoldTest && state.holdState.phase == BreathHoldPhase.HOLDING -> {
+                    Button(
+                        onClick = viewModel::stopAndSaveBreathHold,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = baseColor,
+                        ),
+                    ) {
+                        Icon(Icons.Outlined.Stop, contentDescription = null)
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(stringResource(R.string.action_stop_and_save))
+                    }
+                }
+
+                !state.isBreathHoldTest && state.breathingState.isRunning -> {
+                    Button(
+                        onClick = viewModel::togglePause,
+                        modifier = Modifier
+                            .fillMaxWidth(0.65f)
+                            .padding(bottom = 16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = baseColor,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = if (state.breathingState.isPaused) {
+                                Icons.Outlined.PlayArrow
+                            } else {
+                                Icons.Outlined.Pause
+                            },
+                            contentDescription = null,
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            stringResource(
+                                if (state.breathingState.isPaused) R.string.action_resume else R.string.action_pause,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAmbientSheet) {
+        AmbientSoundSheet(
+            selectedTrackId = state.preferences.natureSoundId,
+            volume = state.preferences.natureSoundGain,
+            onSelectTrack = viewModel::selectAmbientTrack,
+            onVolumeChange = viewModel::setAmbientVolume,
+            onDismiss = { showAmbientSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun breathingInstruction(phase: SessionPhase): String = when (phase) {
+    SessionPhase.RELAX -> stringResource(R.string.cue_relax)
+    SessionPhase.FOCUS -> stringResource(R.string.cue_focus)
+    SessionPhase.INHALE -> stringResource(R.string.cue_inhale)
+    SessionPhase.HOLD_IN, SessionPhase.HOLD_OUT -> stringResource(R.string.cue_hold)
+    SessionPhase.EXHALE -> stringResource(R.string.cue_exhale)
+    SessionPhase.COMPLETED -> stringResource(R.string.cue_well_done)
+    SessionPhase.IDLE -> ""
+}
+
+@Composable
+private fun holdInstruction(phase: BreathHoldPhase): String = when (phase) {
+    BreathHoldPhase.RELAX -> stringResource(R.string.cue_relax)
+    BreathHoldPhase.PREP_INHALE -> stringResource(R.string.cue_inhale)
+    BreathHoldPhase.PREP_EXHALE -> stringResource(R.string.cue_exhale)
+    BreathHoldPhase.DEEP_BREATH -> stringResource(R.string.cue_deep_breath)
+    BreathHoldPhase.HOLDING -> stringResource(R.string.cue_holding)
+    BreathHoldPhase.COMPLETED -> stringResource(R.string.cue_well_done)
+    BreathHoldPhase.IDLE -> ""
+}

@@ -1,0 +1,55 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+
+# Gradle files
+.gradle/
+build/
+.kotlin/
+
+# Local configuration file
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+captures/
+.navigation/
+.externalNativeBuild/
+.cxx/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Signing & Secrets (NEVER commit)
+keystore.properties
+*.jks
+*.p12
+*.keystore
+*service-account*.json
+.env
+.env.*
+
+# Release notes / Play staging
+app/src/main/play/release-notes/
+
+# Local AI state
+.claude/
+.agents/
+.gemini/
+.aider*

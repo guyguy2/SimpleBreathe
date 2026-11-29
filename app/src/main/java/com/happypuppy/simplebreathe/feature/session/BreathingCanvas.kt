@@ -1,0 +1,219 @@
+package com.happypuppy.simplebreathe.feature.session
+
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+enum class VisualBreathMotion {
+    REST,
+    EXPANDING,
+    HOLD_FULL,
+    CONTRACTING,
+    HOLD_EMPTY,
+    COMPLETED,
+}
+
+@Composable
+fun BreathingCanvas(
+    motion: VisualBreathMotion,
+    phaseProgress: Float,
+    overallProgress: Float,
+    centerPrimaryText: String,
+    centerSecondaryText: String?,
+    accessibilityLabel: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        val scale = try {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        } catch (_: Exception) {
+            1f
+        }
+        scale == 0f
+    }
+
+    val eased = FastOutSlowInEasing.transform(phaseProgress.coerceIn(0f, 1f))
+    val targetScale = if (reducedMotion) {
+        0.72f
+    } else {
+        when (motion) {
+            VisualBreathMotion.REST -> 0.52f
+            VisualBreathMotion.EXPANDING -> 0.38f + (0.90f - 0.38f) * eased
+            VisualBreathMotion.HOLD_FULL -> 0.90f
+            VisualBreathMotion.CONTRACTING -> 0.90f - (0.90f - 0.38f) * eased
+            VisualBreathMotion.HOLD_EMPTY -> 0.38f
+            VisualBreathMotion.COMPLETED -> 0.78f
+        }
+    }
+
+    val checkAnim = remember { Animatable(0f) }
+    LaunchedEffect(motion) {
+        if (motion == VisualBreathMotion.COMPLETED) {
+            checkAnim.snapTo(0f)
+            checkAnim.animateTo(1f, animationSpec = tween(durationMillis = if (reducedMotion) 0 else 450))
+        } else {
+            checkAnim.snapTo(0f)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth(0.84f)
+            .aspectRatio(1f)
+            .semantics { contentDescription = accessibilityLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val minDim = size.minDimension
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val maxRadius = minDim * 0.44f
+
+            // Outer progress track
+            val trackStroke = 6.dp.toPx()
+            val arcRadius = maxRadius + 10.dp.toPx()
+            val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
+            val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
+
+            drawArc(
+                color = Color.White.copy(alpha = 0.20f),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = trackStroke, cap = StrokeCap.Round),
+            )
+
+            val sweepProgress = when (motion) {
+                VisualBreathMotion.HOLD_FULL, VisualBreathMotion.HOLD_EMPTY -> phaseProgress
+                VisualBreathMotion.COMPLETED -> 1f
+                else -> overallProgress.coerceIn(0f, 1f)
+            }
+            if (sweepProgress > 0f) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.88f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * sweepProgress,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = trackStroke, cap = StrokeCap.Round),
+                )
+            }
+
+            // Concentric breathing circles
+            val activeRadius = maxRadius * targetScale
+            drawCircle(
+                color = Color.White.copy(alpha = 0.14f),
+                radius = (activeRadius * 1.12f).coerceAtMost(maxRadius),
+                center = center,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.22f),
+                radius = activeRadius,
+                center = center,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.30f),
+                radius = activeRadius * 0.76f,
+                center = center,
+            )
+
+            // Animated completion checkmark
+            if (motion == VisualBreathMotion.COMPLETED && checkAnim.value > 0f) {
+                val p = checkAnim.value
+                val start = Offset(center.x - minDim * 0.10f, center.y - minDim * 0.10f)
+                val mid = Offset(center.x - minDim * 0.02f, center.y - minDim * 0.02f)
+                val end = Offset(center.x + minDim * 0.12f, center.y - minDim * 0.16f)
+                val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+
+                val firstSeg = (p / 0.45f).coerceIn(0f, 1f)
+                val p1 = Offset(
+                    start.x + (mid.x - start.x) * firstSeg,
+                    start.y + (mid.y - start.y) * firstSeg,
+                )
+                drawLine(
+                    color = Color.White,
+                    start = start,
+                    end = p1,
+                    strokeWidth = stroke.width,
+                    cap = StrokeCap.Round,
+                )
+                if (p > 0.45f) {
+                    val secondSeg = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                    val p2 = Offset(
+                        mid.x + (end.x - mid.x) * secondSeg,
+                        mid.y + (end.y - mid.y) * secondSeg,
+                    )
+                    drawLine(
+                        color = Color.White,
+                        start = mid,
+                        end = p2,
+                        strokeWidth = stroke.width,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.size(210.dp),
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            if (motion == VisualBreathMotion.COMPLETED) {
+                Spacer(modifier = Modifier.height(34.dp))
+            }
+            if (centerPrimaryText.isNotBlank()) {
+                Text(
+                    text = centerPrimaryText,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (!centerSecondaryText.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = centerSecondaryText,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White.copy(alpha = 0.92f),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
