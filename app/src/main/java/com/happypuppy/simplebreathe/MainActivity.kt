@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simplebreathe.core.ui.theme.SimpleBreatheTheme
 import com.happypuppy.simplebreathe.data.prefs.UserPreferencesStore
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
     private val preferencesStore: UserPreferencesStore by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
