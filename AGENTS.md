@@ -1,65 +1,33 @@
 # Simple Breathe - AGENTS.md
 
-## Project
+> Repo-specific engineering and verification contracts (`CLAUDE.md` is a symlink to this file; workspace rules live in `/Users/guy/dev/android/AGENTS.md`).
 
-- **App Name**: Simple Breathe
-- **Package / Application ID**: `com.happypuppy.simplebreathe`
-- **Module**: `:app` (single-module clean domain/data/feature split)
-- **Stack**: Kotlin 2.x, Jetpack Compose + Material 3, Type-safe Navigation Compose, Koin, Room + KSP, DataStore Preferences, Media3 ExoPlayer/MediaSessionService, `kotlinx-serialization-json`
-- **SDKs**: `minSdk = 24`, `compileSdk = 37.1`, `targetSdk = 36`
-- **Plan Tracker**: Read and update [PLAN.md](PLAN.md) across sessions.
+## Project & Stack
+- **Package / Module:** `:app` (`com.happypuppy.simplebreathe`), `minSdk = 24` (with core library desugaring), `compileSdk = 37.1`, `targetSdk = 36` (enforced on release variants via `androidComponents`), JDK 17+ (JDK 21 for unit tests).
+- **Stack:** Kotlin, Jetpack Compose + Material 3, Type-safe Navigation Compose, Koin, Room + KSP, DataStore Preferences, Media3 (`ExoPlayer` + `MediaSessionService`), `SoundPool` + `TextToSpeech`, `kotlinx-serialization-json`. See `gradle/libs.versions.toml` for versions and [README.md](README.md) for the user-facing overview.
+- **Plan Tracker:** Read and update [PLAN.md](PLAN.md) across sessions.
 
-## Commands
+## Commands & Emulator Target
+Run from `/Users/guy/dev/android/wip/simple_breathe`:
+- **Verify:** `./gradlew testDebugUnitTest lintDebug assembleDebug`
+- **Canonical `Pixel_10` emulator port:** `emulator-5566` (always pass `-s emulator-5566`):
+  ```bash
+  adb -s emulator-5566 install -r app/build/outputs/apk/debug/app-debug.apk
+  adb -s emulator-5566 shell am start -n com.happypuppy.simplebreathe/.MainActivity
+  ```
 
-Run from `/Users/guy/dev/android/simple_breathe`:
+## Repo-Specific Architecture & Contracts
+- **Package Split:**
+  - `domain/` - Pure Kotlin (zero Android imports): models, monotonic session engines (`BreathingSessionEngine`, `BreathHoldTestEngine`), and use cases (`CalculateStreakUseCase`, `AggregateProgressUseCase`).
+  - `data/` - Room (`exercises`, `session_records`), DataStore preferences, repositories, and SAF JSON `BackupManager`.
+  - `core/` - `MonotonicClock`, audio (`AudioCuePlayer`, `AmbientSoundPlayer`, `AudioFocusManager`, `BreathingPlaybackService`), `HapticsController`, and Compose theme/components (`tnum` figures on timers/counts, reduced-motion support).
+  - `feature/` - Compose screens and ViewModels (`home`, `session`, `info`, `editor`, `progress`, `settings`, `navigation`).
+- **Timing & Lifecycle Invariants:**
+  - Never use `delay(1000)` to decrement breathing timers; always drive `BreathingSessionEngine` and `BreathHoldTestEngine` from `MonotonicClock`.
+  - Always release `AudioFocus` (`AudioFocusManager`), stop `ExoPlayer` / `BreathingPlaybackService`, and clear `FLAG_KEEP_SCREEN_ON` on session stop, back navigation, or completion.
+- **R8 Keep Targets (`app/proguard-rules.pro`):** Keeps `@Serializable` backup payloads (`data.backup.**`) and navigation routes (`feature.navigation.**`), Room (`data.local.**`), Koin modules (`di.**`), and `ViewModel` constructors.
+- **Play Safety & Permissions:** Keep all audio/visual assets 100% original/Play-safe; declares no `INTERNET` permission. Supports `-PversionCode` / `-PversionName` (or `VERSION_CODE` / `VERSION_NAME`) with defaults `1` / `"1.0"`.
 
-```bash
-./gradlew testDebugUnitTest
-./gradlew lintDebug
-./gradlew assembleDebug
-```
-
-Emulator verification (always target an explicit `-s emulator-NNNN`, start parallel `Pixel_10` instances with `-read-only`, and never install debug builds on a physical phone):
-
-```bash
-adb -s emulator-5566 install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s emulator-5566 shell am start -n com.happypuppy.simplebreathe/.MainActivity
-```
-
-Never run bare `./gradlew connectedDebugAndroidTest` or bare `adb`.
-
-## Agent Workflow & Tooling
-
-- Follow workspace standards in `/Users/guy/dev/android/AGENTS.md`.
-- Prefer local verification (`./gradlew`, `android` CLI, `Pixel_10` emulator) over GitHub Actions.
-- Keep `PLAN.md` updated as milestones complete.
-
-## Android & UX Best Practices
-
-- Follow `android-ux-design` and `android-compose-ui`: custom calm Material 3 tonal surface tokens, `tnum` tabular figures for dynamic timers/counts, `>= 48.dp` touch targets, WCAG contrast, reduced-motion support, and externalized strings in `res/values/strings.xml`.
-- Never use `delay(1000)` to decrement breathing timers; always drive session engines from `MonotonicClock`.
-- Always release `AudioFocus`, stop `ExoPlayer` / `BreathingPlaybackService`, and clear `FLAG_KEEP_SCREEN_ON` on session stop, back navigation, or completion.
-- Keep all assets 100% original/Play-safe. Do not copy copyrighted assets from reference bundles.
-
-## Architecture
-
-- `domain/`: pure Kotlin models, monotonic session engines (`BreathingSessionEngine`, `BreathHoldTestEngine`), and use cases (`CalculateStreakUseCase`, `AggregateProgressUseCase`). Zero Android framework dependencies.
-- `data/`: Room database (`exercises`, `session_records`), DataStore preferences, repositories, and SAF JSON `BackupManager`.
-- `core/`: `MonotonicClock`, audio (`AudioCuePlayer`, `AmbientSoundPlayer`, `AudioFocusManager`, `BreathingPlaybackService`), `HapticsController`, and Compose theme/components.
-- `feature/`: Compose screens and ViewModels (`home`, `session`, `info`, `editor`, `progress`, `settings`, `navigation`).
-
-## Testing
-
-- Unit tests use JUnit 4, `kotlinx-coroutines-test`, and Turbine.
-- Session engines are tested deterministically with a fake `MonotonicClock`.
-- Streak calculations and Day/Week/Month/Year chart buckets are tested across midnight and timezone boundaries.
-
-## Build, Versioning and Release
-
-- Supports `-PversionCode` / `-PversionName` (or `VERSION_CODE` / `VERSION_NAME` env vars) with clean semantic defaults (`1` / `"1.0"`).
-- Enforces `targetSdk >= 36` on release variants via `androidComponents`.
-- Declares no `INTERNET` permission.
-
-## Known Gaps
-
-- Phase 2 features (Sequences, Daily/Streak Reminders, Glance widget) are intentionally deferred from v1 (see `PLAN.md`).
+## Testing & Scope Notes
+- Unit tests (JUnit 4, `kotlinx-coroutines-test`, Turbine) verify session engines deterministically with a fake `MonotonicClock` and test streak/chart buckets (`Day`/`Week`/`Month`/`Year`) across midnight and timezone boundaries.
+- Phase 2 features (Sequences, Daily/Streak Reminders, Glance widget) are intentionally deferred from v1 (see [PLAN.md](PLAN.md)).
