@@ -153,6 +153,9 @@
     <string name="settings_reset_all_desc">Restore default exercises and clear history</string>
     <string name="settings_section_about">About</string>
     <string name="settings_about_row">About Simple Breathe</string>
+    <string name="settings_rate_app">Rate on Google Play</string>
+    <string name="settings_rate_app_desc">Share a review on Google Play</string>
+    <string name="error_open_store">No store or browser app available</string>
     <string name="dialog_reset_title">Reset All Data?</string>
     <string name="dialog_reset_body">This deletes all custom patterns and session history, and resets preferences to defaults.</string>
     <string name="dialog_restore_title">Restore Backup?</string>

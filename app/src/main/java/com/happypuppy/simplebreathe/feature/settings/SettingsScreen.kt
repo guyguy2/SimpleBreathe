@@ -33,12 +33,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.happypuppy.simplebreathe.R
 import com.happypuppy.simplebreathe.core.audio.AudioCatalog
 import com.happypuppy.simplebreathe.core.ui.components.SettingsActionRow
@@ -60,6 +62,8 @@ fun SettingsScreen(
     val prefs = state.preferences
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val storeErrorMsg = stringResource(R.string.error_open_store)
 
     var showAmbientSheet by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
@@ -251,6 +255,24 @@ fun SettingsScreen(
 
             // About
             SettingsSectionCard(title = stringResource(R.string.settings_section_about)) {
+                SettingsActionRow(
+                    title = stringResource(R.string.settings_rate_app),
+                    subtitle = stringResource(R.string.settings_rate_app_desc),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        openPlayStore(context) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(storeErrorMsg)
+                            }
+                        }
+                    },
+                )
+                SettingsDivider()
                 SettingsActionRow(
                     title = stringResource(R.string.settings_about_row),
                     trailing = {
