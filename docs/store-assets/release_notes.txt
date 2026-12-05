@@ -1,0 +1,5 @@
+Welcome to Simple Breathe 1.0.0:
+- Guided Equal Breathing, Box Breathing, 4-7-8 Breathing, and Breath Hold Test
+- Custom 4-phase pattern editor with quick presets and color coding
+- Bell chimes, voice cues, and 4 offline ambient soundscapes
+- Progress charts, streaks, and local JSON backup and restore

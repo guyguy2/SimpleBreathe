@@ -1,0 +1,17 @@
+Simple Breathe helps you build a calm daily breathing habit with guided visual pacing, gentle audio cues, and distraction-free session tracking. Practice classic breathing rhythms or design your own custom patterns at your own pace.
+
+KEY FEATURES
+- Built-in breathing exercises: Practice Equal Breathing (4-4), Box Breathing (4-4-4-4), and 4-7-8 Breathing with clear guidance and adjustable cycle counts.
+- Breath Hold Test: Measure comfortable breath holds after configurable preparation breaths and track your personal average and longest hold.
+- Custom breathing patterns: Create, edit, reorder, and color-code your own 4-phase rhythms (inhale, hold, exhale, hold) with quick presets and safety notices for holds over 60 seconds.
+- Guided audio & ambient sound: Choose synthesized bell chimes, device voice cues, or silent mode, plus four offline ambient soundscapes (Soft Rain, Ocean Waves, Forest Wind, and Warm Drone) with background playback support.
+- Mindful session controls: Optional vibration feedback at phase changes, start-instantly mode, and toggles to hide the countdown, timer, or cycle indicator.
+- Progress & streaks: View daily streaks, longest streaks, and interactive Day, Week, Month, and Year charts for both breathing sessions and breath hold tests.
+- Local backup & restore: Export and restore your patterns, history, and preferences as a local JSON file anytime.
+- Clean Material 3 design: Light, Dark, and System themes with smooth concentric breathing visuals and reduced-motion support.
+
+100% OFFLINE & AD-FREE
+Simple Breathe works completely offline with zero ads, zero accounts, zero tracking, and zero internet permission required. Your patterns and session history stay strictly on your device.
+
+Source code & feedback:
+https://github.com/guyguy2/SimpleBreathe
