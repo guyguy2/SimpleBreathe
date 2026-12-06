@@ -3,17 +3,27 @@ package com.happypuppy.simplebreathe.core.audio
 import androidx.annotation.RawRes
 import com.happypuppy.simplebreathe.R
 
+enum class BellSound(
+    @RawRes val rawResId: Int,
+) {
+    INHALE(R.raw.cue_inhale),
+    EXHALE(R.raw.cue_exhale),
+    NEUTRAL(R.raw.cue_bell),
+    COMPLETION(R.raw.cue_end_bell),
+}
+
 enum class CueType(
     val speechText: String,
+    val bellSound: BellSound = BellSound.NEUTRAL,
     val isCompletion: Boolean = false,
 ) {
     RELAX("Relax and get comfortable"),
     FOCUS("Focus on your breathing"),
     DEEP_BREATH("Take a comfortable deep breath"),
-    INHALE("Breathe in"),
+    INHALE("Breathe in", bellSound = BellSound.INHALE),
     HOLD("Hold"),
-    EXHALE("Breathe out"),
-    COMPLETED("Well done", isCompletion = true),
+    EXHALE("Breathe out", bellSound = BellSound.EXHALE),
+    COMPLETED("Well done", bellSound = BellSound.COMPLETION, isCompletion = true),
 }
 
 data class AmbientSoundTrack(
@@ -53,4 +63,6 @@ object AudioCatalog {
 
     fun findAmbientTrack(id: String?): AmbientSoundTrack? =
         id?.let { key -> ambientTracks.firstOrNull { it.id == key } }
+
+    fun bellSoundFor(cue: CueType): BellSound = cue.bellSound
 }

@@ -309,30 +309,14 @@ class BreathingSessionViewModel(
     }
 
     private fun handleBreathingPhase(phase: SessionPhase) {
-        val cue = when (phase) {
-            SessionPhase.RELAX -> CueType.RELAX
-            SessionPhase.FOCUS -> CueType.FOCUS
-            SessionPhase.INHALE -> CueType.INHALE
-            SessionPhase.HOLD_IN, SessionPhase.HOLD_OUT -> CueType.HOLD
-            SessionPhase.EXHALE -> CueType.EXHALE
-            SessionPhase.COMPLETED -> CueType.COMPLETED
-            SessionPhase.IDLE -> return
-        }
+        val cue = phase.toCueType() ?: return
         val state = _uiState.value
         audioCuePlayer.playCue(cue, state.preferences.cueMode, state.isMuted)
         hapticsController.triggerForCue(cue, state.preferences.vibrationEnabled)
     }
 
     private fun handleHoldPhase(phase: BreathHoldPhase) {
-        val cue = when (phase) {
-            BreathHoldPhase.RELAX -> CueType.RELAX
-            BreathHoldPhase.PREP_INHALE -> CueType.INHALE
-            BreathHoldPhase.PREP_EXHALE -> CueType.EXHALE
-            BreathHoldPhase.DEEP_BREATH -> CueType.DEEP_BREATH
-            BreathHoldPhase.HOLDING -> CueType.HOLD
-            BreathHoldPhase.COMPLETED -> CueType.COMPLETED
-            BreathHoldPhase.IDLE -> return
-        }
+        val cue = phase.toCueType() ?: return
         val state = _uiState.value
         audioCuePlayer.playCue(cue, state.preferences.cueMode, state.isMuted)
         hapticsController.triggerForCue(cue, state.preferences.vibrationEnabled)
@@ -350,4 +334,24 @@ class BreathingSessionViewModel(
         serviceBridge.clearCallbacks()
         BreathingPlaybackService.stop(appContext)
     }
+}
+
+internal fun SessionPhase.toCueType(): CueType? = when (this) {
+    SessionPhase.RELAX -> CueType.RELAX
+    SessionPhase.FOCUS -> CueType.FOCUS
+    SessionPhase.INHALE -> CueType.INHALE
+    SessionPhase.HOLD_IN, SessionPhase.HOLD_OUT -> CueType.HOLD
+    SessionPhase.EXHALE -> CueType.EXHALE
+    SessionPhase.COMPLETED -> CueType.COMPLETED
+    SessionPhase.IDLE -> null
+}
+
+internal fun BreathHoldPhase.toCueType(): CueType? = when (this) {
+    BreathHoldPhase.RELAX -> CueType.RELAX
+    BreathHoldPhase.PREP_INHALE -> CueType.INHALE
+    BreathHoldPhase.PREP_EXHALE -> CueType.EXHALE
+    BreathHoldPhase.DEEP_BREATH -> CueType.DEEP_BREATH
+    BreathHoldPhase.HOLDING -> CueType.HOLD
+    BreathHoldPhase.COMPLETED -> CueType.COMPLETED
+    BreathHoldPhase.IDLE -> null
 }
