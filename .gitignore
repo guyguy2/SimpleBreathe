@@ -19,6 +19,7 @@ release/
 # Gradle files
 .gradle/
 build/
+**/build/
 .kotlin/
 
 # Local configuration file
@@ -40,10 +41,21 @@ Thumbs.db
 keystore.properties
 *.jks
 *.p12
+*.p8
+*.cer
+*.crt
+*.pem
+*.key
+*.mobileprovision
 *.keystore
 *service-account*.json
 .env
 .env.*
+
+# Xcode local user state & build outputs
+xcuserdata/
+*.xcuserstate
+DerivedData/
 
 # Release notes / Play staging
 app/src/main/play/release-notes/

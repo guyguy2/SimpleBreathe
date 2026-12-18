@@ -1,77 +1,45 @@
 package com.happypuppy.simplebreathe.di
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import com.happypuppy.simplebreathe.BuildConfig
 import com.happypuppy.simplebreathe.core.audio.AmbientSoundPlayer
+import com.happypuppy.simplebreathe.core.audio.AndroidAmbientSoundPlayer
+import com.happypuppy.simplebreathe.core.audio.AndroidAudioCuePlayer
+import com.happypuppy.simplebreathe.core.audio.AndroidAudioFocusManager
+import com.happypuppy.simplebreathe.core.audio.AndroidPlaybackSessionController
 import com.happypuppy.simplebreathe.core.audio.AudioCuePlayer
 import com.happypuppy.simplebreathe.core.audio.AudioFocusManager
-import com.happypuppy.simplebreathe.core.audio.BreathingServiceBridge
+import com.happypuppy.simplebreathe.core.audio.PlaybackSessionController
+import com.happypuppy.simplebreathe.core.haptics.AndroidHapticsController
 import com.happypuppy.simplebreathe.core.haptics.HapticsController
-import com.happypuppy.simplebreathe.core.time.MonotonicClock
-import com.happypuppy.simplebreathe.core.time.SystemMonotonicClock
-import com.happypuppy.simplebreathe.data.backup.BackupManager
+import com.happypuppy.simplebreathe.core.platform.AndroidStoreReviewOpener
+import com.happypuppy.simplebreathe.core.platform.AppVersionProvider
+import com.happypuppy.simplebreathe.core.platform.StoreReviewOpener
 import com.happypuppy.simplebreathe.data.local.BreatheDatabase
-import com.happypuppy.simplebreathe.data.prefs.UserPreferencesRepository
-import com.happypuppy.simplebreathe.data.prefs.UserPreferencesStore
-import com.happypuppy.simplebreathe.data.repository.ExerciseRepository
-import com.happypuppy.simplebreathe.data.repository.ProgressRepository
-import com.happypuppy.simplebreathe.domain.usecase.AggregateProgressUseCase
-import com.happypuppy.simplebreathe.domain.usecase.CalculateStreakUseCase
-import com.happypuppy.simplebreathe.feature.editor.CustomExerciseEditorViewModel
-import com.happypuppy.simplebreathe.feature.home.ExercisesViewModel
-import com.happypuppy.simplebreathe.feature.progress.ProgressViewModel
-import com.happypuppy.simplebreathe.feature.session.BreathingSessionViewModel
-import com.happypuppy.simplebreathe.feature.settings.SettingsViewModel
+import com.happypuppy.simplebreathe.data.local.createAndroidBreatheDatabase
+import com.happypuppy.simplebreathe.data.prefs.createAndroidBreatheDataStore
 import org.koin.android.ext.koin.androidContext
-import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
-val dataModule = module {
-    single { BreatheDatabase.create(androidContext()) }
-    single { get<BreatheDatabase>().exerciseDao() }
-    single { get<BreatheDatabase>().sessionRecordDao() }
-    single<UserPreferencesStore> { UserPreferencesRepository(androidContext()) }
-    single { ExerciseRepository(get()) }
-    single { ProgressRepository(get()) }
-    single { BackupManager(get(), get()) }
-}
-
-val domainModule = module {
-    single<MonotonicClock> { SystemMonotonicClock() }
-    factory { CalculateStreakUseCase() }
-    factory { AggregateProgressUseCase() }
-}
-
-val coreModule = module {
-    single { AudioCuePlayer(androidContext()) }
-    single { AmbientSoundPlayer(androidContext()) }
-    single { AudioFocusManager(androidContext()) }
-    single { BreathingServiceBridge() }
-    single { HapticsController(androidContext()) }
-}
-
-val viewModelModule = module {
-    viewModel { ExercisesViewModel(get()) }
-    viewModel { CustomExerciseEditorViewModel(get()) }
-    viewModel {
-        BreathingSessionViewModel(
-            appContext = androidContext(),
-            clock = get(),
-            exerciseRepository = get(),
-            progressRepository = get(),
-            preferencesStore = get(),
-            audioCuePlayer = get(),
-            ambientSoundPlayer = get(),
-            audioFocusManager = get(),
-            serviceBridge = get(),
-            hapticsController = get(),
-        )
+val androidPlatformModule = module {
+    single<BreatheDatabase> { createAndroidBreatheDatabase(androidContext()) }
+    single<DataStore<Preferences>> { createAndroidBreatheDataStore(androidContext()) }
+    single<AudioCuePlayer> { AndroidAudioCuePlayer(androidContext()) }
+    single { AndroidAmbientSoundPlayer(androidContext()) } bind AmbientSoundPlayer::class
+    single<AudioFocusManager> { AndroidAudioFocusManager(androidContext()) }
+    single<PlaybackSessionController> { AndroidPlaybackSessionController(androidContext()) }
+    single<HapticsController> { AndroidHapticsController(androidContext()) }
+    single<AppVersionProvider> {
+        object : AppVersionProvider {
+            override val versionName: String = BuildConfig.VERSION_NAME
+        }
     }
-    viewModel { ProgressViewModel(get(), get(), get()) }
-    viewModel { SettingsViewModel(get(), get(), get()) }
+    single<StoreReviewOpener> { AndroidStoreReviewOpener(androidContext()) }
 }
 
 val appModules = listOf(
-    dataModule,
-    domainModule,
-    coreModule,
-    viewModelModule,
+    sharedModule,
+    androidPlatformModule,
 )

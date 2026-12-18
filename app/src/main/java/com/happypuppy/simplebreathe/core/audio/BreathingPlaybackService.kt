@@ -16,25 +16,25 @@ import com.happypuppy.simplebreathe.MainActivity
 import com.happypuppy.simplebreathe.R
 import org.koin.android.ext.android.inject
 
-/**
- * Decouples notification media actions (Pause/Resume/Stop) from the active Session ViewModel.
- */
-class BreathingServiceBridge {
-    @Volatile
-    var onTogglePause: (() -> Unit)? = null
+class AndroidPlaybackSessionController(
+    private val appContext: Context,
+) : PlaybackSessionController {
+    override fun startOrUpdate(title: String, isPaused: Boolean) {
+        BreathingPlaybackService.startOrUpdate(
+            context = appContext,
+            title = title,
+            isPaused = isPaused,
+        )
+    }
 
-    @Volatile
-    var onStopSession: (() -> Unit)? = null
-
-    fun clearCallbacks() {
-        onTogglePause = null
-        onStopSession = null
+    override fun stop() {
+        BreathingPlaybackService.stop(appContext)
     }
 }
 
 class BreathingPlaybackService : MediaSessionService() {
 
-    private val ambientSoundPlayer: AmbientSoundPlayer by inject()
+    private val ambientSoundPlayer: AndroidAmbientSoundPlayer by inject()
     private val serviceBridge: BreathingServiceBridge by inject()
 
     private var mediaSession: MediaSession? = null

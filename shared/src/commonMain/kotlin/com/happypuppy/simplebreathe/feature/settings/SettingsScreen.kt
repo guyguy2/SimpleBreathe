@@ -1,0 +1,421 @@
+package com.happypuppy.simplebreathe.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.simplebreathe.core.audio.AudioCatalog
+import com.happypuppy.simplebreathe.core.platform.PlatformInfo
+import com.happypuppy.simplebreathe.core.platform.StoreReviewOpener
+import com.happypuppy.simplebreathe.core.platform.rememberBackupFilePicker
+import com.happypuppy.simplebreathe.core.ui.components.SettingsActionRow
+import com.happypuppy.simplebreathe.core.ui.components.SettingsDivider
+import com.happypuppy.simplebreathe.core.ui.components.SettingsSectionCard
+import com.happypuppy.simplebreathe.core.ui.components.SettingsToggleRow
+import com.happypuppy.simplebreathe.domain.model.CueMode
+import com.happypuppy.simplebreathe.domain.model.ThemeMode
+import com.happypuppy.simplebreathe.feature.session.AmbientSoundSheet
+import com.happypuppy.simplebreathe.resources.Res
+import com.happypuppy.simplebreathe.resources.action_cancel
+import com.happypuppy.simplebreathe.resources.action_reset
+import com.happypuppy.simplebreathe.resources.action_restore
+import com.happypuppy.simplebreathe.resources.ambient_off
+import com.happypuppy.simplebreathe.resources.backup_export_success
+import com.happypuppy.simplebreathe.resources.backup_reset_success
+import com.happypuppy.simplebreathe.resources.backup_restore_success
+import com.happypuppy.simplebreathe.resources.cd_back
+import com.happypuppy.simplebreathe.resources.cue_mode_bell
+import com.happypuppy.simplebreathe.resources.cue_mode_off
+import com.happypuppy.simplebreathe.resources.cue_mode_voice
+import com.happypuppy.simplebreathe.resources.dialog_reset_body
+import com.happypuppy.simplebreathe.resources.dialog_reset_title
+import com.happypuppy.simplebreathe.resources.dialog_restore_body
+import com.happypuppy.simplebreathe.resources.dialog_restore_title
+import com.happypuppy.simplebreathe.resources.error_open_store
+import com.happypuppy.simplebreathe.resources.settings_about_row
+import com.happypuppy.simplebreathe.resources.settings_export_backup
+import com.happypuppy.simplebreathe.resources.settings_export_backup_desc
+import com.happypuppy.simplebreathe.resources.settings_guided_cues
+import com.happypuppy.simplebreathe.resources.settings_hide_countdown
+import com.happypuppy.simplebreathe.resources.settings_hide_countdown_desc
+import com.happypuppy.simplebreathe.resources.settings_hide_cycles
+import com.happypuppy.simplebreathe.resources.settings_hide_cycles_desc
+import com.happypuppy.simplebreathe.resources.settings_hide_timer
+import com.happypuppy.simplebreathe.resources.settings_hide_timer_desc
+import com.happypuppy.simplebreathe.resources.settings_import_backup
+import com.happypuppy.simplebreathe.resources.settings_import_backup_desc
+import com.happypuppy.simplebreathe.resources.settings_nature_sound
+import com.happypuppy.simplebreathe.resources.settings_rate_app
+import com.happypuppy.simplebreathe.resources.settings_rate_app_desc
+import com.happypuppy.simplebreathe.resources.settings_rate_app_desc_ios
+import com.happypuppy.simplebreathe.resources.settings_rate_app_ios
+import com.happypuppy.simplebreathe.resources.settings_reset_all
+import com.happypuppy.simplebreathe.resources.settings_reset_all_desc
+import com.happypuppy.simplebreathe.resources.settings_section_about
+import com.happypuppy.simplebreathe.resources.settings_section_appearance
+import com.happypuppy.simplebreathe.resources.settings_section_data
+import com.happypuppy.simplebreathe.resources.settings_section_exercise
+import com.happypuppy.simplebreathe.resources.settings_section_sound
+import com.happypuppy.simplebreathe.resources.settings_start_instantly
+import com.happypuppy.simplebreathe.resources.settings_start_instantly_desc
+import com.happypuppy.simplebreathe.resources.settings_vibration
+import com.happypuppy.simplebreathe.resources.settings_vibration_unavailable
+import com.happypuppy.simplebreathe.resources.theme_dark
+import com.happypuppy.simplebreathe.resources.theme_light
+import com.happypuppy.simplebreathe.resources.theme_system
+import com.happypuppy.simplebreathe.resources.title_settings
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val prefs = state.preferences
+    val storeReviewOpener: StoreReviewOpener = koinInject()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val storeErrorMsg = stringResource(Res.string.error_open_store)
+
+    var showAmbientSheet by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+    var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
+
+    val exportSuccessMsg = stringResource(Res.string.backup_export_success)
+    val restoreSuccessMsg = stringResource(Res.string.backup_restore_success)
+    val resetSuccessMsg = stringResource(Res.string.backup_reset_success)
+
+    val backupPicker = rememberBackupFilePicker(
+        onExportResult = { result ->
+            result.onSuccess {
+                viewModel.reportStatusMessage(exportSuccessMsg)
+            }.onFailure { err ->
+                viewModel.reportStatusMessage(err.message ?: "Export failed.")
+            }
+        },
+        onImportLoaded = { result ->
+            result.onSuccess { rawJson ->
+                pendingRestoreJson = rawJson
+            }.onFailure { err ->
+                viewModel.reportStatusMessage(err.message ?: "Unable to read selected file.")
+            }
+        },
+    )
+
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.consumeStatusMessage()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.title_settings)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(Res.string.cd_back),
+                        )
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            SettingsSectionCard(title = stringResource(Res.string.settings_section_sound)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.settings_guided_cues),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CueMode.entries.forEach { mode ->
+                            val label = when (mode) {
+                                CueMode.OFF -> stringResource(Res.string.cue_mode_off)
+                                CueMode.BELL -> stringResource(Res.string.cue_mode_bell)
+                                CueMode.VOICE -> stringResource(Res.string.cue_mode_voice)
+                            }
+                            FilterChip(
+                                selected = prefs.cueMode == mode,
+                                onClick = { viewModel.setCueMode(mode) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                SettingsDivider()
+
+                val activeAmbientLabel = AudioCatalog.findAmbientTrack(prefs.natureSoundId)?.displayName
+                    ?: stringResource(Res.string.ambient_off)
+                SettingsActionRow(
+                    title = stringResource(Res.string.settings_nature_sound),
+                    subtitle = activeAmbientLabel,
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = { showAmbientSheet = true },
+                )
+                SettingsDivider()
+
+                SettingsToggleRow(
+                    title = stringResource(Res.string.settings_vibration),
+                    subtitle = if (!state.hasVibrator) {
+                        stringResource(Res.string.settings_vibration_unavailable)
+                    } else {
+                        null
+                    },
+                    checked = prefs.vibrationEnabled && state.hasVibrator,
+                    enabled = state.hasVibrator,
+                    onCheckedChange = viewModel::setVibrationEnabled,
+                )
+            }
+
+            SettingsSectionCard(title = stringResource(Res.string.settings_section_exercise)) {
+                SettingsToggleRow(
+                    title = stringResource(Res.string.settings_start_instantly),
+                    subtitle = stringResource(Res.string.settings_start_instantly_desc),
+                    checked = prefs.startInstantly,
+                    onCheckedChange = viewModel::setStartInstantly,
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = stringResource(Res.string.settings_hide_countdown),
+                    subtitle = stringResource(Res.string.settings_hide_countdown_desc),
+                    checked = prefs.hideCountdown,
+                    onCheckedChange = viewModel::setHideCountdown,
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = stringResource(Res.string.settings_hide_timer),
+                    subtitle = stringResource(Res.string.settings_hide_timer_desc),
+                    checked = prefs.hideTimer,
+                    onCheckedChange = viewModel::setHideTimer,
+                )
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = stringResource(Res.string.settings_hide_cycles),
+                    subtitle = stringResource(Res.string.settings_hide_cycles_desc),
+                    checked = prefs.hideCycleIndicator,
+                    onCheckedChange = viewModel::setHideCycleIndicator,
+                )
+            }
+
+            SettingsSectionCard(title = stringResource(Res.string.settings_section_appearance)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ThemeMode.entries.forEach { mode ->
+                        val label = when (mode) {
+                            ThemeMode.SYSTEM -> stringResource(Res.string.theme_system)
+                            ThemeMode.LIGHT -> stringResource(Res.string.theme_light)
+                            ThemeMode.DARK -> stringResource(Res.string.theme_dark)
+                        }
+                        FilterChip(
+                            selected = prefs.themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            label = {
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            SettingsSectionCard(title = stringResource(Res.string.settings_section_data)) {
+                SettingsActionRow(
+                    title = stringResource(Res.string.settings_export_backup),
+                    subtitle = stringResource(Res.string.settings_export_backup_desc),
+                    onClick = {
+                        scope.launch {
+                            viewModel.prepareExportJson()
+                                .onSuccess { json ->
+                                    backupPicker.launchExport("simple-breathe-backup.json", json)
+                                }
+                                .onFailure { err ->
+                                    viewModel.reportStatusMessage(err.message ?: "Export failed.")
+                                }
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(Res.string.settings_import_backup),
+                    subtitle = stringResource(Res.string.settings_import_backup_desc),
+                    onClick = { backupPicker.launchImport() },
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(Res.string.settings_reset_all),
+                    subtitle = stringResource(Res.string.settings_reset_all_desc),
+                    isDestructive = true,
+                    onClick = { showResetDialog = true },
+                )
+            }
+
+            SettingsSectionCard(title = stringResource(Res.string.settings_section_about)) {
+                SettingsActionRow(
+                    title = stringResource(
+                        if (PlatformInfo.isIos) Res.string.settings_rate_app_ios else Res.string.settings_rate_app,
+                    ),
+                    subtitle = stringResource(
+                        if (PlatformInfo.isIos) Res.string.settings_rate_app_desc_ios else Res.string.settings_rate_app_desc,
+                    ),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        storeReviewOpener.openStoreReview {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(storeErrorMsg)
+                            }
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(Res.string.settings_about_row),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = onOpenAbout,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showAmbientSheet) {
+        AmbientSoundSheet(
+            selectedTrackId = prefs.natureSoundId,
+            volume = prefs.natureSoundGain,
+            onSelectTrack = viewModel::setNatureSoundId,
+            onVolumeChange = viewModel::setNatureSoundGain,
+            onDismiss = { showAmbientSheet = false },
+        )
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text(stringResource(Res.string.dialog_reset_title)) },
+            text = { Text(stringResource(Res.string.dialog_reset_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetDialog = false
+                        viewModel.resetAllData(resetSuccessMsg)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(Res.string.action_reset),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    pendingRestoreJson?.let { rawJson ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreJson = null },
+            title = { Text(stringResource(Res.string.dialog_restore_title)) },
+            text = { Text(stringResource(Res.string.dialog_restore_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestoreJson = null
+                        viewModel.restoreBackupJson(rawJson, restoreSuccessMsg)
+                    },
+                ) {
+                    Text(stringResource(Res.string.action_restore))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreJson = null }) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            },
+        )
+    }
+}

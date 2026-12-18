@@ -25,4 +25,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Simple Breathe"
-include(":app")
+include(":app", ":shared")
