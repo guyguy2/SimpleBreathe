@@ -80,7 +80,8 @@ final class PersistenceSmokeUITests: XCTestCase {
             .firstMatch
         XCTAssertFalse(dynamicColorRow.exists, "Dynamic Color copy must not appear on iOS")
 
-        let startInstantlySwitch = app.switches["Start Instantly"]
+        let startInstantlyPredicate = NSPredicate(format: "label CONTAINS[c] %@", "Start Instantly")
+        let startInstantlySwitch = app.switches.matching(startInstantlyPredicate).firstMatch
         for _ in 0..<3 where !startInstantlySwitch.isHittable {
             app.swipeUp()
         }
@@ -128,7 +129,7 @@ final class PersistenceSmokeUITests: XCTestCase {
 
         settingsButton.tap()
         XCTAssertTrue(settingsTitle.waitForExistence(timeout: 8))
-        let reloadedSwitch = app.switches["Start Instantly"]
+        let reloadedSwitch = app.switches.matching(startInstantlyPredicate).firstMatch
         for _ in 0..<3 where !reloadedSwitch.exists {
             app.swipeUp()
         }
