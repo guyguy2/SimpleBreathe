@@ -1,5 +1,7 @@
 Simple Breathe helps you build a calm daily breathing habit with guided visual pacing, gentle audio cues, and distraction-free session tracking. Practice classic breathing rhythms or design your own custom patterns at your own pace.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 KEY FEATURES
 - Built-in breathing exercises: Practice Equal Breathing (4-4), Box Breathing (4-4-4-4), and 4-7-8 Breathing with clear guidance and adjustable cycle counts.
 - Breath Hold Test: Measure comfortable breath holds after configurable preparation breaths and track your personal average and longest hold.
