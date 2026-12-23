@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy - Simple Breathe</title>
-  <meta name="description" content="Privacy Policy for Simple Breathe Android app by HappyPuppyApps.">
+  <meta name="description" content="Privacy Policy for Simple Breathe app for Android and iOS by HappyPuppyApps.">
   <style>
     :root {
       color-scheme: light dark;
@@ -97,11 +97,11 @@
 </head>
 <body>
   <main>
-    <div class="badge">HappyPuppyApps &middot; 100% Offline Android App</div>
+    <div class="badge">HappyPuppyApps &middot; 100% Offline App (Android &amp; iOS)</div>
     <h1>Simple Breathe - Privacy Policy</h1>
     <p class="meta">
-      <strong>Package:</strong> <code>com.happypuppy.simplebreathe</code><br>
-      <strong>Effective date:</strong> 2026-12-04 &middot; <strong>Last updated:</strong> 2026-12-04
+      <strong>Package / Bundle ID:</strong> <code>com.happypuppy.simplebreathe</code><br>
+      <strong>Effective date:</strong> 2026-12-04 &middot; <strong>Last updated:</strong> 2026-12-22
     </p>
 
     <hr>
@@ -128,29 +128,29 @@
 
     <h2>Data Stored Locally on Your Device</h2>
     <p>
-      All app data stays strictly on your device in private Android app storage (Room database and Jetpack DataStore Preferences):
+      All app data stays strictly on your device in private app storage (Room database and DataStore Preferences):
     </p>
     <ul>
       <li><strong>Breathing patterns &amp; session history (Room):</strong> built-in and custom breathing patterns (names, phase durations, cycle counts, card colors, and optional notes) plus completed session and breath hold test records.</li>
       <li><strong>Preferences (DataStore):</strong> appearance theme, guided cue mode (Off, Bell, or Voice), ambient sound selection and volume, vibration feedback toggle, start instantly toggle, and session display options.</li>
-      <li><strong>Optional local JSON backup &amp; restore:</strong> if you choose Export or Restore in Settings, Android's Storage Access Framework lets you save or select a JSON backup file in a location you pick. Simple Breathe only accesses the specific file you choose and never uploads backups anywhere.</li>
+      <li><strong>Optional local JSON backup &amp; restore:</strong> if you choose Export or Restore in Settings, the system document picker (Android Storage Access Framework or iOS document picker) lets you save or select a JSON backup file in a location you pick. Simple Breathe only accesses the specific file you choose and never uploads backups anywhere.</li>
     </ul>
     <p>
-      You can erase all locally stored data at any time using Reset All Data in Settings, by clearing app storage in Android Settings, or by uninstalling the app.
+      You can erase all locally stored data at any time using Reset All Data in Settings, by uninstalling the app, or by clearing app storage in Android Settings.
     </p>
 
     <h2>Permissions</h2>
-    <p>Simple Breathe requests only local Android permissions needed for offline breathing sessions:</p>
+    <p>Simple Breathe requests no network, location, camera, microphone, or contacts permissions. On Android, it declares only local permissions needed for offline breathing sessions:</p>
     <ul>
-      <li><code>VIBRATE</code> - provides optional tactile haptic feedback at breathing phase transitions (can be disabled in Settings).</li>
-      <li><code>WAKE_LOCK</code>, <code>FOREGROUND_SERVICE</code>, and <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code> - keep guided audio cues and ambient sound playback running reliably if the screen turns off during a session.</li>
-      <li><code>POST_NOTIFICATIONS</code> - shows the local media playback control notification while an active breathing session uses foreground audio playback.</li>
+      <li><code>VIBRATE</code> (Android) - provides optional tactile haptic feedback at breathing phase transitions (can be disabled in Settings).</li>
+      <li><code>WAKE_LOCK</code>, <code>FOREGROUND_SERVICE</code>, and <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code> (Android) - keep guided audio cues and ambient sound playback running reliably if the screen turns off during a session.</li>
+      <li><code>POST_NOTIFICATIONS</code> (Android) - shows the local media playback control notification while an active breathing session uses foreground audio playback.</li>
     </ul>
-    <p>The app does <strong>not</strong> request <code>INTERNET</code> or any sensitive permissions.</p>
+    <p>On iOS, background audio uses the standard audio playback session and haptics use system haptics with no sensitive permission prompts. The app does <strong>not</strong> request internet access or any sensitive permissions on either platform.</p>
 
     <h2>Third-Party Libraries</h2>
     <p>
-      Simple Breathe is built with open-source Jetpack libraries (Compose, Material 3, Navigation, Room, DataStore, Media3 ExoPlayer), Koin, and Kotlin.
+      Simple Breathe is built with open-source libraries (Compose Multiplatform, Material 3, Navigation, Room, DataStore, Media3 ExoPlayer on Android), Koin, and Kotlin.
       None of these components make network requests or collect user data in this app.
     </p>
 
