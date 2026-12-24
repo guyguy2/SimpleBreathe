@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simplebreathe.core.audio.AudioCatalog
+import com.happypuppy.simplebreathe.core.platform.AppVersionProvider
 import com.happypuppy.simplebreathe.core.platform.PlatformInfo
 import com.happypuppy.simplebreathe.core.platform.StoreReviewOpener
 import com.happypuppy.simplebreathe.core.platform.rememberBackupFilePicker
@@ -48,6 +49,7 @@ import com.happypuppy.simplebreathe.domain.model.CueMode
 import com.happypuppy.simplebreathe.domain.model.ThemeMode
 import com.happypuppy.simplebreathe.feature.session.AmbientSoundSheet
 import com.happypuppy.simplebreathe.resources.Res
+import com.happypuppy.simplebreathe.resources.about_version_format
 import com.happypuppy.simplebreathe.resources.action_cancel
 import com.happypuppy.simplebreathe.resources.action_reset
 import com.happypuppy.simplebreathe.resources.action_restore
@@ -109,6 +111,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val prefs = state.preferences
+    val appVersionProvider: AppVersionProvider = koinInject()
     val storeReviewOpener: StoreReviewOpener = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -346,6 +349,7 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(
                     title = stringResource(Res.string.settings_about_row),
+                    subtitle = stringResource(Res.string.about_version_format, appVersionProvider.fullVersion),
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,

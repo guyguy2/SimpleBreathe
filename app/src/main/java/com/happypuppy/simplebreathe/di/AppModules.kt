@@ -13,8 +13,10 @@ import com.happypuppy.simplebreathe.core.audio.AudioFocusManager
 import com.happypuppy.simplebreathe.core.audio.PlaybackSessionController
 import com.happypuppy.simplebreathe.core.haptics.AndroidHapticsController
 import com.happypuppy.simplebreathe.core.haptics.HapticsController
+import com.happypuppy.simplebreathe.core.platform.AndroidExternalLinkOpener
 import com.happypuppy.simplebreathe.core.platform.AndroidStoreReviewOpener
 import com.happypuppy.simplebreathe.core.platform.AppVersionProvider
+import com.happypuppy.simplebreathe.core.platform.ExternalLinkOpener
 import com.happypuppy.simplebreathe.core.platform.StoreReviewOpener
 import com.happypuppy.simplebreathe.data.local.BreatheDatabase
 import com.happypuppy.simplebreathe.data.local.createAndroidBreatheDatabase
@@ -34,8 +36,10 @@ val androidPlatformModule = module {
     single<AppVersionProvider> {
         object : AppVersionProvider {
             override val versionName: String = BuildConfig.VERSION_NAME
+            override val fullVersion: String = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
         }
     }
+    single<ExternalLinkOpener> { AndroidExternalLinkOpener(androidContext()) }
     single<StoreReviewOpener> { AndroidStoreReviewOpener(androidContext()) }
 }
 

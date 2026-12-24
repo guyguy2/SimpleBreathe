@@ -168,10 +168,16 @@
     <string name="backup_restore_success">Backup restored successfully.</string>
     <string name="backup_reset_success">All data reset to defaults.</string>
     <string name="about_version_format">Version %1$s</string>
+    <string name="about_tagline">Calm, offline-first guided breathing and breath holds.</string>
+    <string name="about_trust_badge">Offline &#183; Ad-free &#183; No data collected</string>
+    <string name="about_privacy_policy">Privacy Policy</string>
+    <string name="about_link_error">No web browser found. Visit %1$s on any browser.</string>
     <string name="about_privacy_title">Offline &amp; Private</string>
-    <string name="about_privacy_body">Simple Breathe runs entirely offline with no internet permission, no analytics, and no cloud accounts. Your patterns and progress stay on your device.</string>
-    <string name="about_privacy_body_ios">Simple Breathe runs entirely offline with no network access, no analytics, and no cloud accounts. Your patterns and progress stay on your device.</string>
-    <string name="about_license_title">Open Source License</string>
+    <string name="about_privacy_body">Simple Breathe runs entirely offline with no internet permission, no ads, no analytics, and no cloud accounts. Your patterns and progress stay on your device.</string>
+    <string name="about_privacy_body_ios">Simple Breathe runs entirely offline with no network access, no ads, no analytics, and no cloud accounts. Your patterns and progress stay on your device.</string>
+    <string name="about_license_title">Open-source licenses</string>
     <string name="about_license_body">Released under the MIT License (&#169; 2026 guyguy2). Synthesized bell chimes, procedural ambient loops, and visuals are original.</string>
+    <string name="about_licenses_close">Close</string>
     <string name="about_studio_brand">Happy Puppy Apps</string>
+    <string name="about_copyright">&#169; 2026 Happy Puppy Apps</string>
 </resources>

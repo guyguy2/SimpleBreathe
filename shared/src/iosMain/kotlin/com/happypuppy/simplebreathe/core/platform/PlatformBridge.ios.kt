@@ -43,6 +43,35 @@ class IosAppVersionProvider : AppVersionProvider {
         get() = (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String)
             ?.takeIf { it.isNotBlank() }
             ?: "1.1.0"
+
+    override val fullVersion: String
+        get() {
+            val buildNumber = (NSBundle.mainBundle.infoDictionary?.get("CFBundleVersion") as? String)
+                ?.takeIf { it.isNotBlank() }
+                ?: "1"
+            return "$versionName ($buildNumber)"
+        }
+}
+
+class IosExternalLinkOpener : ExternalLinkOpener {
+    override fun openUrl(url: String, onError: () -> Unit) {
+        val nsUrl = NSURL.URLWithString(url)
+        if (nsUrl == null) {
+            onError()
+            return
+        }
+        dispatch_async(dispatch_get_main_queue()) {
+            UIApplication.sharedApplication.openURL(
+                url = nsUrl,
+                options = emptyMap<Any?, Any?>(),
+                completionHandler = { opened ->
+                    if (!opened) {
+                        onError()
+                    }
+                },
+            )
+        }
+    }
 }
 
 class IosStoreReviewOpener : StoreReviewOpener {

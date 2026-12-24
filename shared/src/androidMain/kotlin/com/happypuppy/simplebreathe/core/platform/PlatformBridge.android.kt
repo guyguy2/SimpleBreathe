@@ -32,6 +32,21 @@ actual object PlatformInfo {
     actual val isIos: Boolean = false
 }
 
+class AndroidExternalLinkOpener(
+    private val context: Context,
+) : ExternalLinkOpener {
+    override fun openUrl(url: String, onError: () -> Unit) {
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            onError()
+        }
+    }
+}
+
 class AndroidStoreReviewOpener(
     private val context: Context,
 ) : StoreReviewOpener {

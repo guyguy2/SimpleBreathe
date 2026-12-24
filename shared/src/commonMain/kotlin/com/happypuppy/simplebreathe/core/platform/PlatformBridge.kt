@@ -9,10 +9,16 @@ expect object PlatformInfo {
 
 interface AppVersionProvider {
     val versionName: String
+    val fullVersion: String
+        get() = versionName
 }
 
 interface StoreReviewOpener {
     fun openStoreReview(onError: () -> Unit)
+}
+
+interface ExternalLinkOpener {
+    fun openUrl(url: String, onError: () -> Unit)
 }
 
 interface BackupFilePicker {

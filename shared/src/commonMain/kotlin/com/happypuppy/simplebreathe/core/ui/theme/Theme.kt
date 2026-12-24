@@ -1,5 +1,6 @@
 package com.happypuppy.simplebreathe.core.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -7,8 +8,19 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import com.happypuppy.simplebreathe.domain.model.ThemeMode
+
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
+
+@Composable
+fun darkModeCardBorder(): BorderStroke? = if (LocalIsDarkTheme.current) {
+    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+} else {
+    null
+}
 
 val LightColorScheme = lightColorScheme(
     primary = TealPrimaryLight,
@@ -92,10 +104,12 @@ fun SimpleBreatheTheme(
         ThemeMode.DARK -> true
     }
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = SimpleBreatheTypography,
-        shapes = SimpleBreatheShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            typography = SimpleBreatheTypography,
+            shapes = SimpleBreatheShapes,
+            content = content,
+        )
+    }
 }

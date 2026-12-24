@@ -13,7 +13,9 @@ import com.happypuppy.simplebreathe.core.audio.PlaybackSessionController
 import com.happypuppy.simplebreathe.core.haptics.HapticsController
 import com.happypuppy.simplebreathe.core.haptics.IosHapticsController
 import com.happypuppy.simplebreathe.core.platform.AppVersionProvider
+import com.happypuppy.simplebreathe.core.platform.ExternalLinkOpener
 import com.happypuppy.simplebreathe.core.platform.IosAppVersionProvider
+import com.happypuppy.simplebreathe.core.platform.IosExternalLinkOpener
 import com.happypuppy.simplebreathe.core.platform.IosStoreReviewOpener
 import com.happypuppy.simplebreathe.core.platform.StoreReviewOpener
 import com.happypuppy.simplebreathe.data.local.BreatheDatabase
@@ -34,6 +36,7 @@ val iosModule = module {
     single<PlaybackSessionController> { IosPlaybackSessionController(get()) }
     single<HapticsController> { IosHapticsController() }
     single<AppVersionProvider> { IosAppVersionProvider() }
+    single<ExternalLinkOpener> { IosExternalLinkOpener() }
     single<StoreReviewOpener> { IosStoreReviewOpener() }
 }
 
