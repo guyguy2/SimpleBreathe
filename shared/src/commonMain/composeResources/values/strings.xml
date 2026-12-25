@@ -20,6 +20,12 @@
     <string name="cd_move_down">Move later</string>
     <string name="cd_edit_pattern">Edit pattern</string>
     <string name="cd_delete_pattern">Delete pattern</string>
+    <string name="cd_decrease_cycles">Decrease cycles</string>
+    <string name="cd_increase_cycles">Increase cycles</string>
+    <string name="cd_decrease_prep_cycles">Decrease preparation cycles</string>
+    <string name="cd_increase_prep_cycles">Increase preparation cycles</string>
+    <string name="cd_decrease_seconds">Decrease %1$s seconds</string>
+    <string name="cd_increase_seconds">Increase %1$s seconds</string>
 
     <!-- Default & Custom Home -->
     <string name="title_default_exercises">Breathing Exercises</string>

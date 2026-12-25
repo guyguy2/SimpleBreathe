@@ -42,11 +42,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +72,8 @@ import com.happypuppy.simplebreathe.core.ui.theme.ExerciseColors
 import com.happypuppy.simplebreathe.resources.Res
 import com.happypuppy.simplebreathe.resources.action_save
 import com.happypuppy.simplebreathe.resources.cd_back
+import com.happypuppy.simplebreathe.resources.cd_decrease_seconds
+import com.happypuppy.simplebreathe.resources.cd_increase_seconds
 import com.happypuppy.simplebreathe.resources.error_pattern_name_required
 import com.happypuppy.simplebreathe.resources.hint_pattern_name
 import com.happypuppy.simplebreathe.resources.label_benefits
@@ -128,11 +134,24 @@ fun CustomExerciseEditorScreen(
                     }
                 },
                 actions = {
-                    TextButton(
-                        onClick = viewModel::save,
-                        enabled = !state.isSaving,
+                    val saveLabel = stringResource(Res.string.action_save)
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                            TooltipAnchorPosition.Below,
+                        ),
+                        tooltip = { PlainTooltip { Text(saveLabel) } },
+                        state = rememberTooltipState(),
                     ) {
-                        Text(stringResource(Res.string.action_save))
+                        IconButton(
+                            onClick = viewModel::save,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = saveLabel,
+                            )
+                        }
                     }
                 },
             )
@@ -446,7 +465,10 @@ private fun PhaseStepperRow(
                         onClick = { if (seconds > minSeconds) onChange(seconds - 1) },
                         modifier = Modifier.size(48.dp),
                     ) {
-                        Icon(Icons.Outlined.Remove, contentDescription = null)
+                        Icon(
+                            Icons.Outlined.Remove,
+                            contentDescription = stringResource(Res.string.cd_decrease_seconds, label),
+                        )
                     }
                     Text(
                         text = "${seconds}s",
@@ -456,7 +478,10 @@ private fun PhaseStepperRow(
                         onClick = { if (seconds < maxSeconds) onChange(seconds + 1) },
                         modifier = Modifier.size(48.dp),
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null)
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = stringResource(Res.string.cd_increase_seconds, label),
+                        )
                     }
                 }
             }

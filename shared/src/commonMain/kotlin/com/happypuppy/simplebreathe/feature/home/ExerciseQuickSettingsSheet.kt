@@ -40,6 +40,10 @@ import com.happypuppy.simplebreathe.domain.model.Exercise
 import com.happypuppy.simplebreathe.resources.Res
 import com.happypuppy.simplebreathe.resources.action_start_session
 import com.happypuppy.simplebreathe.resources.action_view_info
+import com.happypuppy.simplebreathe.resources.cd_decrease_cycles
+import com.happypuppy.simplebreathe.resources.cd_decrease_prep_cycles
+import com.happypuppy.simplebreathe.resources.cd_increase_cycles
+import com.happypuppy.simplebreathe.resources.cd_increase_prep_cycles
 import com.happypuppy.simplebreathe.resources.quick_settings_cycles
 import com.happypuppy.simplebreathe.resources.quick_settings_prep_cycles
 import com.happypuppy.simplebreathe.resources.quick_settings_prep_exhale
@@ -110,7 +114,10 @@ fun ExerciseQuickSettingsSheet(
                             onClick = { if (cycles > 1) cycles -= 1 },
                             modifier = Modifier.size(48.dp),
                         ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = null)
+                            Icon(
+                                Icons.Outlined.Remove,
+                                contentDescription = stringResource(Res.string.cd_decrease_cycles),
+                            )
                         }
                         Text(
                             text = cycles.toString(),
@@ -120,7 +127,10 @@ fun ExerciseQuickSettingsSheet(
                             onClick = { if (cycles < 60) cycles += 1 },
                             modifier = Modifier.size(48.dp),
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null)
+                            Icon(
+                                Icons.Outlined.Add,
+                                contentDescription = stringResource(Res.string.cd_increase_cycles),
+                            )
                         }
                     }
                 }
@@ -159,7 +169,10 @@ fun ExerciseQuickSettingsSheet(
                             onClick = { if (prepCycles > 0) prepCycles -= 1 },
                             modifier = Modifier.size(48.dp),
                         ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = null)
+                            Icon(
+                                Icons.Outlined.Remove,
+                                contentDescription = stringResource(Res.string.cd_decrease_prep_cycles),
+                            )
                         }
                         Text(
                             text = prepCycles.toString(),
@@ -169,7 +182,10 @@ fun ExerciseQuickSettingsSheet(
                             onClick = { if (prepCycles < 5) prepCycles += 1 },
                             modifier = Modifier.size(48.dp),
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null)
+                            Icon(
+                                Icons.Outlined.Add,
+                                contentDescription = stringResource(Res.string.cd_increase_prep_cycles),
+                            )
                         }
                     }
                 }

@@ -9,11 +9,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.MusicOff
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.TimerOff
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -194,9 +213,21 @@ fun SettingsScreen(
                                 CueMode.BELL -> stringResource(Res.string.cue_mode_bell)
                                 CueMode.VOICE -> stringResource(Res.string.cue_mode_voice)
                             }
+                            val icon = when (mode) {
+                                CueMode.OFF -> Icons.AutoMirrored.Outlined.VolumeOff
+                                CueMode.BELL -> Icons.Outlined.NotificationsActive
+                                CueMode.VOICE -> Icons.Outlined.RecordVoiceOver
+                            }
                             FilterChip(
                                 selected = prefs.cueMode == mode,
                                 onClick = { viewModel.setCueMode(mode) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
                                 label = { Text(text = label) },
                             )
                         }
@@ -204,11 +235,19 @@ fun SettingsScreen(
                 }
                 SettingsDivider()
 
-                val activeAmbientLabel = AudioCatalog.findAmbientTrack(prefs.natureSoundId)?.displayName
+                val activeAmbientTrack = AudioCatalog.findAmbientTrack(prefs.natureSoundId)
+                val activeAmbientLabel = activeAmbientTrack?.displayName
                     ?: stringResource(Res.string.ambient_off)
+                val ambientEnabled = activeAmbientTrack != null
                 SettingsActionRow(
                     title = stringResource(Res.string.settings_nature_sound),
                     subtitle = activeAmbientLabel,
+                    icon = if (ambientEnabled) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff,
+                    iconTint = if (ambientEnabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
@@ -219,6 +258,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
 
+                val vibrationActive = prefs.vibrationEnabled && state.hasVibrator
                 SettingsToggleRow(
                     title = stringResource(Res.string.settings_vibration),
                     subtitle = if (!state.hasVibrator) {
@@ -226,8 +266,14 @@ fun SettingsScreen(
                     } else {
                         null
                     },
-                    checked = prefs.vibrationEnabled && state.hasVibrator,
+                    checked = vibrationActive,
                     enabled = state.hasVibrator,
+                    icon = Icons.Outlined.Vibration,
+                    iconTint = if (vibrationActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     onCheckedChange = viewModel::setVibrationEnabled,
                 )
             }
@@ -237,6 +283,7 @@ fun SettingsScreen(
                     title = stringResource(Res.string.settings_start_instantly),
                     subtitle = stringResource(Res.string.settings_start_instantly_desc),
                     checked = prefs.startInstantly,
+                    icon = Icons.Outlined.Bolt,
                     onCheckedChange = viewModel::setStartInstantly,
                 )
                 SettingsDivider()
@@ -244,6 +291,7 @@ fun SettingsScreen(
                     title = stringResource(Res.string.settings_hide_countdown),
                     subtitle = stringResource(Res.string.settings_hide_countdown_desc),
                     checked = prefs.hideCountdown,
+                    icon = Icons.Outlined.TimerOff,
                     onCheckedChange = viewModel::setHideCountdown,
                 )
                 SettingsDivider()
@@ -251,6 +299,7 @@ fun SettingsScreen(
                     title = stringResource(Res.string.settings_hide_timer),
                     subtitle = stringResource(Res.string.settings_hide_timer_desc),
                     checked = prefs.hideTimer,
+                    icon = Icons.Outlined.VisibilityOff,
                     onCheckedChange = viewModel::setHideTimer,
                 )
                 SettingsDivider()
@@ -258,6 +307,7 @@ fun SettingsScreen(
                     title = stringResource(Res.string.settings_hide_cycles),
                     subtitle = stringResource(Res.string.settings_hide_cycles_desc),
                     checked = prefs.hideCycleIndicator,
+                    icon = Icons.Outlined.Repeat,
                     onCheckedChange = viewModel::setHideCycleIndicator,
                 )
             }
@@ -276,9 +326,21 @@ fun SettingsScreen(
                             ThemeMode.LIGHT -> stringResource(Res.string.theme_light)
                             ThemeMode.DARK -> stringResource(Res.string.theme_dark)
                         }
+                        val icon = when (mode) {
+                            ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                            ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                            ThemeMode.DARK -> Icons.Outlined.DarkMode
+                        }
                         FilterChip(
                             selected = prefs.themeMode == mode,
                             onClick = { viewModel.setThemeMode(mode) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
                             label = { Text(text = label) },
                         )
                     }
@@ -289,6 +351,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     title = stringResource(Res.string.settings_export_backup),
                     subtitle = stringResource(Res.string.settings_export_backup_desc),
+                    icon = Icons.Outlined.FileDownload,
                     onClick = {
                         scope.launch {
                             viewModel.prepareExportJson()
@@ -305,6 +368,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     title = stringResource(Res.string.settings_import_backup),
                     subtitle = stringResource(Res.string.settings_import_backup_desc),
+                    icon = Icons.Outlined.FileUpload,
                     onClick = { backupPicker.launchImport() },
                 )
                 SettingsDivider()
@@ -312,6 +376,7 @@ fun SettingsScreen(
                     title = stringResource(Res.string.settings_reset_all),
                     subtitle = stringResource(Res.string.settings_reset_all_desc),
                     isDestructive = true,
+                    icon = Icons.Outlined.RestartAlt,
                     onClick = { showResetDialog = true },
                 )
             }
@@ -324,6 +389,7 @@ fun SettingsScreen(
                     subtitle = stringResource(
                         if (PlatformInfo.isIos) Res.string.settings_rate_app_desc_ios else Res.string.settings_rate_app_desc,
                     ),
+                    icon = Icons.Outlined.StarOutline,
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
@@ -342,6 +408,7 @@ fun SettingsScreen(
                 SettingsActionRow(
                     title = stringResource(Res.string.settings_about_row),
                     subtitle = stringResource(Res.string.about_version_format, appVersionProvider.fullVersion),
+                    icon = Icons.Outlined.Info,
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
