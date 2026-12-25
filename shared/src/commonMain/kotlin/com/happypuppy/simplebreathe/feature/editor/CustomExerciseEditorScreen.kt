@@ -463,6 +463,7 @@ private fun PhaseStepperRow(
                 ) {
                     FilledTonalIconButton(
                         onClick = { if (seconds > minSeconds) onChange(seconds - 1) },
+                        enabled = seconds > minSeconds,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
@@ -476,6 +477,7 @@ private fun PhaseStepperRow(
                     )
                     FilledTonalIconButton(
                         onClick = { if (seconds < maxSeconds) onChange(seconds + 1) },
+                        enabled = seconds < maxSeconds,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(

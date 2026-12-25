@@ -233,4 +233,134 @@ class BreathingSessionEngineTest {
             expectNoEvents()
         }
     }
+
+    @Test
+    fun singleLongCatchUpJumpCoalescesSkippedPhasesAndDeliversCompletion() = runTest {
+        val clock = FakeMonotonicClock(0L)
+        val fixedEpoch = 1_764_300_999_000L
+        val engine = BreathingSessionEngine(
+            clock = clock,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            nowEpochMs = { fixedEpoch },
+        )
+        val plan = BreathingStepPlan(
+            exerciseId = 9L,
+            title = "Box Breathing 20",
+            colorArgb = 0xFF354F7AL,
+            inhaleMs = 4_000L,
+            holdAfterInhaleMs = 4_000L,
+            exhaleMs = 4_000L,
+            holdAfterExhaleMs = 4_000L,
+            cycles = 20,
+        )
+
+        engine.events.test {
+            engine.start(backgroundScope, plan, startInstantly = true)
+            assertEquals(BreathingSessionEvent.PhaseEntered(SessionPhase.INHALE), awaitItem())
+
+            // Jump past all 80 phases (20 cycles x 4 phases) in a single catch-up tick.
+            clock.advanceBy(plan.totalPlannedMs + 10_000L)
+            engine.tick()
+
+            assertEquals(BreathingSessionEvent.PhaseEntered(SessionPhase.COMPLETED), awaitItem())
+            val completed = awaitItem() as BreathingSessionEvent.SessionCompleted
+            assertEquals(9L, completed.exerciseId)
+            assertEquals("Box Breathing 20", completed.title)
+            assertEquals(plan.totalPlannedMs / 1000.0, completed.durationSeconds, 0.001)
+            assertEquals(fixedEpoch, completed.completedAtEpochMs)
+            assertEquals(SessionPhase.COMPLETED, engine.state.value.phase)
+            assertFalse(engine.state.value.isRunning)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun midSessionCatchUpJumpCoalescesIntermediatePhasesToSettledPhase() = runTest {
+        val clock = FakeMonotonicClock(0L)
+        val engine = BreathingSessionEngine(
+            clock = clock,
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val plan = BreathingStepPlan(
+            exerciseId = 10L,
+            title = "Box Breathing",
+            colorArgb = 0xFF354F7AL,
+            inhaleMs = 4_000L,
+            holdAfterInhaleMs = 4_000L,
+            exhaleMs = 4_000L,
+            holdAfterExhaleMs = 4_000L,
+            cycles = 2,
+        )
+
+        engine.events.test {
+            engine.start(backgroundScope, plan, startInstantly = true)
+            assertEquals(BreathingSessionEvent.PhaseEntered(SessionPhase.INHALE), awaitItem())
+
+            // Skip INHALE (4s), HOLD_IN (4s), EXHALE (4s) and land 1s into HOLD_OUT.
+            clock.advanceBy(13_000L)
+            engine.tick()
+
+            assertEquals(BreathingSessionEvent.PhaseEntered(SessionPhase.HOLD_OUT), awaitItem())
+            assertEquals(SessionPhase.HOLD_OUT, engine.state.value.phase)
+            assertEquals(1, engine.state.value.currentCycle)
+            assertEquals(13_000L, engine.state.value.elapsedActiveMs)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun repeatedPauseResumeTickAndCancelMaintainStateInvariants() = runTest {
+        val clock = FakeMonotonicClock(1_000L)
+        val engine = BreathingSessionEngine(
+            clock = clock,
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val plan = BreathingStepPlan(
+            exerciseId = 11L,
+            title = "Invariants",
+            colorArgb = 0L,
+            inhaleMs = 4_000L,
+            exhaleMs = 4_000L,
+            cycles = 2,
+        )
+
+        engine.start(backgroundScope, plan, startInstantly = true)
+
+        // Resume before pause is a no-op.
+        engine.resume()
+        assertFalse(engine.state.value.isPaused)
+
+        // Multiple pause/resume/tick cycles accumulate zero drift.
+        clock.advanceBy(1_000L)
+        engine.tick()
+        engine.pause()
+        engine.pause() // Idempotent second pause.
+        assertTrue(engine.state.value.isPaused)
+        clock.advanceBy(15_000L)
+        engine.tick()
+        assertEquals(1_000L, engine.state.value.elapsedActiveMs)
+
+        engine.resume()
+        engine.resume() // Idempotent second resume.
+        assertFalse(engine.state.value.isPaused)
+        clock.advanceBy(2_000L)
+        engine.tick()
+        assertEquals(SessionPhase.INHALE, engine.state.value.phase)
+        assertEquals(3_000L, engine.state.value.elapsedActiveMs)
+
+        engine.pause()
+        clock.advanceBy(30_000L)
+        engine.cancel()
+        assertEquals(SessionPhase.IDLE, engine.state.value.phase)
+        assertFalse(engine.state.value.isPaused)
+        assertFalse(engine.state.value.isRunning)
+
+        // Post-cancel operations are no-ops.
+        clock.advanceBy(5_000L)
+        engine.tick()
+        engine.pause()
+        engine.resume()
+        assertEquals(SessionPhase.IDLE, engine.state.value.phase)
+        assertFalse(engine.state.value.isRunning)
+    }
 }

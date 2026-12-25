@@ -69,7 +69,7 @@ fun CustomExercisesScreen(
     val exercises by viewModel.customExercises.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Exercise?>(null) }
     val fontScale = LocalDensity.current.fontScale
-    val minCardWidth = if (fontScale >= 1.4f) 280.dp else 172.dp
+    val minCardWidth = if (fontScale >= 1.4f) 280.dp else 224.dp
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = minCardWidth),

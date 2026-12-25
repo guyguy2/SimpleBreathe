@@ -60,6 +60,25 @@ data class BackupPayload(
     }
 }
 
+enum class BackupErrorReason {
+    EMPTY_FILE,
+    INVALID_JSON,
+    UNSUPPORTED_VERSION,
+    INVALID_DATA,
+}
+
+class BackupValidationException(
+    val reason: BackupErrorReason,
+    message: String,
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)
+
+interface BackupOperations {
+    suspend fun exportJson(nowEpochMs: Long = currentEpochMs()): String
+    suspend fun restoreJson(rawJson: String): BackupPayload
+    suspend fun resetAllData()
+}
+
 object BackupCodec {
     private val json = Json {
         prettyPrint = true
@@ -71,39 +90,82 @@ object BackupCodec {
 
     fun decodeAndValidate(rawJson: String): BackupPayload {
         if (rawJson.isBlank()) {
-            throw IllegalArgumentException("Backup file is empty.")
+            throw BackupValidationException(
+                reason = BackupErrorReason.EMPTY_FILE,
+                message = "Backup file is empty.",
+            )
         }
         val payload = try {
             json.decodeFromString<BackupPayload>(rawJson)
         } catch (e: Exception) {
-            throw IllegalArgumentException("Invalid backup JSON format.", e)
-        }
-
-        if (payload.schemaVersion != BackupPayload.CURRENT_SCHEMA_VERSION) {
-            throw IllegalArgumentException(
-                "Unsupported backup schema version: ${payload.schemaVersion}.",
+            throw BackupValidationException(
+                reason = BackupErrorReason.INVALID_JSON,
+                message = "Invalid backup JSON format.",
+                cause = e,
             )
         }
 
+        if (payload.schemaVersion != BackupPayload.CURRENT_SCHEMA_VERSION) {
+            throw BackupValidationException(
+                reason = BackupErrorReason.UNSUPPORTED_VERSION,
+                message = "Unsupported backup schema version: ${payload.schemaVersion}.",
+            )
+        }
+
+        val seenIds = mutableSetOf<Long>()
         payload.exercises.forEach { ex ->
-            if (ex.name.isBlank()) {
-                throw IllegalArgumentException("Backup contains an exercise with a blank name.")
-            }
-            if (!ex.isBreathHoldTest && (ex.inhaleMs <= 0L || ex.exhaleMs <= 0L)) {
-                throw IllegalArgumentException(
-                    "Backup exercise '${ex.name}' has invalid inhale/exhale durations.",
+            if (ex.id < 0L) {
+                throw BackupValidationException(
+                    reason = BackupErrorReason.INVALID_DATA,
+                    message = "Backup contains an exercise with a negative ID.",
                 )
             }
+            if (ex.id != 0L && !seenIds.add(ex.id)) {
+                throw BackupValidationException(
+                    reason = BackupErrorReason.INVALID_DATA,
+                    message = "Backup contains duplicate exercise ID: ${ex.id}.",
+                )
+            }
+            if (ex.name.isBlank()) {
+                throw BackupValidationException(
+                    reason = BackupErrorReason.INVALID_DATA,
+                    message = "Backup contains an exercise with a blank name.",
+                )
+            }
+            if (ex.isBreathHoldTest) {
+                if (ex.prepCycles < 0 || ex.prepInhaleMs <= 0L || ex.prepExhaleMs <= 0L) {
+                    throw BackupValidationException(
+                        reason = BackupErrorReason.INVALID_DATA,
+                        message = "Backup breath-hold exercise '${ex.name}' has invalid preparation settings.",
+                    )
+                }
+            } else {
+                if (ex.inhaleMs <= 0L || ex.exhaleMs <= 0L) {
+                    throw BackupValidationException(
+                        reason = BackupErrorReason.INVALID_DATA,
+                        message = "Backup exercise '${ex.name}' has invalid inhale/exhale durations.",
+                    )
+                }
+            }
             if (ex.holdAfterInhaleMs < 0L || ex.holdAfterExhaleMs < 0L || ex.defaultCycles < 1) {
-                throw IllegalArgumentException(
-                    "Backup exercise '${ex.name}' has invalid hold or cycle settings.",
+                throw BackupValidationException(
+                    reason = BackupErrorReason.INVALID_DATA,
+                    message = "Backup exercise '${ex.name}' has invalid hold or cycle settings.",
                 )
             }
         }
 
         payload.sessionRecords.forEach { record ->
-            if (record.durationSeconds <= 0.0 || record.completedAtEpochMs <= 0L) {
-                throw IllegalArgumentException("Backup contains an invalid session record.")
+            if (
+                record.exerciseName.isBlank() ||
+                !record.durationSeconds.isFinite() ||
+                record.durationSeconds <= 0.0 ||
+                record.completedAtEpochMs <= 0L
+            ) {
+                throw BackupValidationException(
+                    reason = BackupErrorReason.INVALID_DATA,
+                    message = "Backup contains an invalid session record.",
+                )
             }
         }
 
@@ -111,11 +173,42 @@ object BackupCodec {
     }
 }
 
+internal fun remapNonDefaultRestore(
+    defaultIds: Set<Long>,
+    exercises: List<BackupExerciseDto>,
+    records: List<BackupSessionRecordDto>,
+): Pair<List<ExerciseEntity>, List<SessionRecordEntity>> {
+    var nextId = maxOf(
+        defaultIds.maxOrNull() ?: 0L,
+        exercises.maxOfOrNull { it.id } ?: 0L,
+    ) + 1L
+    val idMap = mutableMapOf<Long, Long>()
+
+    val remappedExercises = exercises.map { ex ->
+        if (ex.id == 0L || ex.id in defaultIds) {
+            val assignedId = nextId++
+            if (ex.id != 0L) {
+                idMap[ex.id] = assignedId
+            }
+            ex.toEntity().copy(id = assignedId)
+        } else {
+            ex.toEntity()
+        }
+    }
+
+    val remappedRecords = records.map { record ->
+        val mappedExerciseId = record.exerciseId?.let { idMap[it] ?: it }
+        record.toEntity().copy(exerciseId = mappedExerciseId)
+    }
+
+    return remappedExercises to remappedRecords
+}
+
 class BackupManager(
     private val database: BreatheDatabase,
     private val preferencesStore: UserPreferencesStore,
-) {
-    suspend fun exportJson(nowEpochMs: Long = currentEpochMs()): String {
+) : BackupOperations {
+    override suspend fun exportJson(nowEpochMs: Long): String {
         val prefs = preferencesStore.getCurrent()
         val exercises = database.exerciseDao().getAllExercisesOnce().map { it.toBackupDto() }
         val records = database.sessionRecordDao().getAllOnce().map { it.toBackupDto() }
@@ -129,30 +222,36 @@ class BackupManager(
         return BackupCodec.encode(payload)
     }
 
-    suspend fun restoreJson(rawJson: String): BackupPayload {
+    override suspend fun restoreJson(rawJson: String): BackupPayload {
         // Parse and validate completely before touching local persistence.
         val payload = BackupCodec.decodeAndValidate(rawJson)
-
-        val exercisesToInsert = if (payload.exercises.any { it.isDefault }) {
-            payload.exercises.map { it.toEntity() }
-        } else {
-            DefaultExercisesSeed.defaultEntities() + payload.exercises.map { it.toEntity() }
-        }
-        val recordsToInsert = payload.sessionRecords.map { it.toEntity() }
 
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
                 database.sessionRecordDao().deleteAll()
                 database.exerciseDao().deleteAll()
-                database.exerciseDao().insertAll(exercisesToInsert)
-                database.sessionRecordDao().insertAll(recordsToInsert)
+                if (payload.exercises.any { it.isDefault }) {
+                    database.exerciseDao().insertAll(payload.exercises.map { it.toEntity() })
+                    database.sessionRecordDao().insertAll(payload.sessionRecords.map { it.toEntity() })
+                } else {
+                    val defaultIds = database.exerciseDao()
+                        .insertAll(DefaultExercisesSeed.defaultEntities())
+                        .toSet()
+                    val (remappedExercises, remappedRecords) = remapNonDefaultRestore(
+                        defaultIds = defaultIds,
+                        exercises = payload.exercises,
+                        records = payload.sessionRecords,
+                    )
+                    database.exerciseDao().insertAll(remappedExercises)
+                    database.sessionRecordDao().insertAll(remappedRecords)
+                }
             }
         }
         preferencesStore.replaceAll(payload.preferences)
         return payload
     }
 
-    suspend fun resetAllData() {
+    override suspend fun resetAllData() {
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
                 database.sessionRecordDao().deleteAll()

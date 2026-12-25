@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,10 +29,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.happypuppy.simplebreathe.core.platform.rememberReducedMotionEnabled
 
 enum class VisualBreathMotion {
@@ -45,27 +49,21 @@ enum class VisualBreathMotion {
 @Composable
 fun BreathingCanvas(
     motion: VisualBreathMotion,
-    phaseProgress: Float,
-    overallProgress: Float,
+    phaseProgress: () -> Float,
+    overallProgress: () -> Float,
     centerPrimaryText: String,
     centerSecondaryText: String?,
     accessibilityLabel: String,
     modifier: Modifier = Modifier,
+    onPrimaryTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
-
-    val eased = FastOutSlowInEasing.transform(phaseProgress.coerceIn(0f, 1f))
-    val targetScale = if (reducedMotion) {
-        0.72f
-    } else {
-        when (motion) {
-            VisualBreathMotion.REST -> 0.52f
-            VisualBreathMotion.EXPANDING -> 0.38f + (0.90f - 0.38f) * eased
-            VisualBreathMotion.HOLD_FULL -> 0.90f
-            VisualBreathMotion.CONTRACTING -> 0.90f - (0.90f - 0.38f) * eased
-            VisualBreathMotion.HOLD_EMPTY -> 0.38f
-            VisualBreathMotion.COMPLETED -> 0.78f
-        }
+    val density = LocalDensity.current
+    val trackStroke = remember(density) {
+        Stroke(width = with(density) { 6.dp.toPx() }, cap = StrokeCap.Round)
+    }
+    val checkStrokeWidth = remember(density) {
+        with(density) { 7.dp.toPx() }
     }
 
     val checkAnim = remember { Animatable(0f) }
@@ -83,15 +81,30 @@ fun BreathingCanvas(
             .fillMaxWidth(0.84f)
             .widthIn(max = 360.dp)
             .aspectRatio(1f)
-            .semantics { contentDescription = accessibilityLabel },
+            .clearAndSetSemantics { contentDescription = accessibilityLabel },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val currentPhaseProgress = phaseProgress().coerceIn(0f, 1f)
+            val currentOverallProgress = overallProgress().coerceIn(0f, 1f)
+            val eased = FastOutSlowInEasing.transform(currentPhaseProgress)
+            val targetScale = if (reducedMotion) {
+                0.72f
+            } else {
+                when (motion) {
+                    VisualBreathMotion.REST -> 0.52f
+                    VisualBreathMotion.EXPANDING -> 0.38f + (0.90f - 0.38f) * eased
+                    VisualBreathMotion.HOLD_FULL -> 0.90f
+                    VisualBreathMotion.CONTRACTING -> 0.90f - (0.90f - 0.38f) * eased
+                    VisualBreathMotion.HOLD_EMPTY -> 0.38f
+                    VisualBreathMotion.COMPLETED -> 0.78f
+                }
+            }
+
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxRadius = minDim * 0.44f
 
-            val trackStroke = 6.dp.toPx()
             val arcRadius = maxRadius + 10.dp.toPx()
             val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
             val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
@@ -103,13 +116,13 @@ fun BreathingCanvas(
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = trackStroke, cap = StrokeCap.Round),
+                style = trackStroke,
             )
 
             val sweepProgress = when (motion) {
-                VisualBreathMotion.HOLD_FULL, VisualBreathMotion.HOLD_EMPTY -> phaseProgress
+                VisualBreathMotion.HOLD_FULL, VisualBreathMotion.HOLD_EMPTY -> currentPhaseProgress
                 VisualBreathMotion.COMPLETED -> 1f
-                else -> overallProgress.coerceIn(0f, 1f)
+                else -> currentOverallProgress
             }
             if (sweepProgress > 0f) {
                 drawArc(
@@ -119,7 +132,7 @@ fun BreathingCanvas(
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(width = trackStroke, cap = StrokeCap.Round),
+                    style = trackStroke,
                 )
             }
 
@@ -145,7 +158,6 @@ fun BreathingCanvas(
                 val start = Offset(center.x - minDim * 0.10f, center.y - minDim * 0.10f)
                 val mid = Offset(center.x - minDim * 0.02f, center.y - minDim * 0.02f)
                 val end = Offset(center.x + minDim * 0.12f, center.y - minDim * 0.16f)
-                val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
 
                 val firstSeg = (p / 0.45f).coerceIn(0f, 1f)
                 val p1 = Offset(
@@ -156,7 +168,7 @@ fun BreathingCanvas(
                     color = Color.White,
                     start = start,
                     end = p1,
-                    strokeWidth = stroke.width,
+                    strokeWidth = checkStrokeWidth,
                     cap = StrokeCap.Round,
                 )
                 if (p > 0.45f) {
@@ -169,14 +181,14 @@ fun BreathingCanvas(
                         color = Color.White,
                         start = mid,
                         end = p2,
-                        strokeWidth = stroke.width,
+                        strokeWidth = checkStrokeWidth,
                         cap = StrokeCap.Round,
                     )
                 }
             }
         }
 
-        val fontScale = LocalDensity.current.fontScale
+        val fontScale = density.fontScale
         val primaryStyle = when {
             fontScale >= 1.5f && centerPrimaryText.length > 3 ->
                 MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
@@ -202,11 +214,19 @@ fun BreathingCanvas(
                 Spacer(modifier = Modifier.height(34.dp))
             }
             if (centerPrimaryText.isNotBlank()) {
-                Text(
+                BasicText(
                     text = centerPrimaryText,
-                    style = primaryStyle,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
+                    style = primaryStyle.copy(
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                    ),
+                    onTextLayout = onPrimaryTextLayout,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 18.sp,
+                        maxFontSize = primaryStyle.fontSize,
+                    ),
                 )
             }
             if (!centerSecondaryText.isNullOrBlank()) {

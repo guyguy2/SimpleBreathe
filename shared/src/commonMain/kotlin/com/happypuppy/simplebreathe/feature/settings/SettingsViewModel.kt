@@ -3,11 +3,14 @@ package com.happypuppy.simplebreathe.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.happypuppy.simplebreathe.core.haptics.HapticsController
-import com.happypuppy.simplebreathe.data.backup.BackupManager
+import com.happypuppy.simplebreathe.data.backup.BackupErrorReason
+import com.happypuppy.simplebreathe.data.backup.BackupOperations
+import com.happypuppy.simplebreathe.data.backup.BackupValidationException
 import com.happypuppy.simplebreathe.data.prefs.UserPreferencesStore
 import com.happypuppy.simplebreathe.domain.model.CueMode
 import com.happypuppy.simplebreathe.domain.model.ThemeMode
 import com.happypuppy.simplebreathe.domain.model.UserPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,29 +18,43 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class SettingsStatus {
+    EXPORT_SUCCESS,
+    EXPORT_FAILED,
+    IMPORT_READ_FAILED,
+    RESTORE_SUCCESS,
+    RESTORE_EMPTY_FILE,
+    RESTORE_INVALID_JSON,
+    RESTORE_UNSUPPORTED_VERSION,
+    RESTORE_INVALID_DATA,
+    RESTORE_FAILED,
+    RESET_SUCCESS,
+    RESET_FAILED,
+}
+
 data class SettingsUiState(
     val preferences: UserPreferences = UserPreferences(),
     val hasVibrator: Boolean = true,
-    val statusMessage: String? = null,
+    val status: SettingsStatus? = null,
 )
 
 class SettingsViewModel(
     private val preferencesStore: UserPreferencesStore,
-    private val backupManager: BackupManager,
+    private val backupOperations: BackupOperations,
     hapticsController: HapticsController,
 ) : ViewModel() {
 
     private val hasVibrator = hapticsController.hasVibrator
-    private val statusMessage = MutableStateFlow<String?>(null)
+    private val status = MutableStateFlow<SettingsStatus?>(null)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesStore.preferences,
-        statusMessage,
-    ) { prefs, msg ->
+        status,
+    ) { prefs, currentStatus ->
         SettingsUiState(
             preferences = prefs,
             hasVibrator = hasVibrator,
-            statusMessage = msg,
+            status = currentStatus,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -81,39 +98,52 @@ class SettingsViewModel(
         preferencesStore.setHideCycleIndicator(hidden)
     }
 
-    suspend fun prepareExportJson(): Result<String> = runCatching {
-        backupManager.exportJson()
+    suspend fun prepareExportJson(): Result<String> = try {
+        Result.success(backupOperations.exportJson())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }
 
-    fun reportStatusMessage(message: String) {
-        statusMessage.value = message
+    fun reportStatus(status: SettingsStatus) {
+        this.status.value = status
     }
 
-    fun restoreBackupJson(rawJson: String, successMessage: String) {
+    fun restoreBackupJson(rawJson: String) {
         viewModelScope.launch {
-            runCatching {
-                backupManager.restoreJson(rawJson)
-            }.onSuccess {
-                statusMessage.value = successMessage
-            }.onFailure { err ->
-                statusMessage.value = err.message ?: "Restore failed."
+            try {
+                backupOperations.restoreJson(rawJson)
+                status.value = SettingsStatus.RESTORE_SUCCESS
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupValidationException) {
+                status.value = when (e.reason) {
+                    BackupErrorReason.EMPTY_FILE -> SettingsStatus.RESTORE_EMPTY_FILE
+                    BackupErrorReason.INVALID_JSON -> SettingsStatus.RESTORE_INVALID_JSON
+                    BackupErrorReason.UNSUPPORTED_VERSION -> SettingsStatus.RESTORE_UNSUPPORTED_VERSION
+                    BackupErrorReason.INVALID_DATA -> SettingsStatus.RESTORE_INVALID_DATA
+                }
+            } catch (_: Throwable) {
+                status.value = SettingsStatus.RESTORE_FAILED
             }
         }
     }
 
-    fun resetAllData(successMessage: String) {
+    fun resetAllData() {
         viewModelScope.launch {
-            runCatching {
-                backupManager.resetAllData()
-            }.onSuccess {
-                statusMessage.value = successMessage
-            }.onFailure { err ->
-                statusMessage.value = err.message ?: "Reset failed."
+            try {
+                backupOperations.resetAllData()
+                status.value = SettingsStatus.RESET_SUCCESS
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                status.value = SettingsStatus.RESET_FAILED
             }
         }
     }
 
-    fun consumeStatusMessage() {
-        statusMessage.value = null
+    fun consumeStatus() {
+        status.value = null
     }
 }

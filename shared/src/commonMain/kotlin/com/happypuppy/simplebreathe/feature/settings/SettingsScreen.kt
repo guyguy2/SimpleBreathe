@@ -84,6 +84,14 @@ import com.happypuppy.simplebreathe.resources.dialog_reset_body
 import com.happypuppy.simplebreathe.resources.dialog_reset_title
 import com.happypuppy.simplebreathe.resources.dialog_restore_body
 import com.happypuppy.simplebreathe.resources.dialog_restore_title
+import com.happypuppy.simplebreathe.resources.error_backup_empty
+import com.happypuppy.simplebreathe.resources.error_backup_export_failed
+import com.happypuppy.simplebreathe.resources.error_backup_invalid_data
+import com.happypuppy.simplebreathe.resources.error_backup_invalid_json
+import com.happypuppy.simplebreathe.resources.error_backup_read_failed
+import com.happypuppy.simplebreathe.resources.error_backup_reset_failed
+import com.happypuppy.simplebreathe.resources.error_backup_restore_failed
+import com.happypuppy.simplebreathe.resources.error_backup_unsupported_version
 import com.happypuppy.simplebreathe.resources.error_open_store
 import com.happypuppy.simplebreathe.resources.settings_about_row
 import com.happypuppy.simplebreathe.resources.settings_export_backup
@@ -140,31 +148,43 @@ fun SettingsScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
 
-    val exportSuccessMsg = stringResource(Res.string.backup_export_success)
-    val restoreSuccessMsg = stringResource(Res.string.backup_restore_success)
-    val resetSuccessMsg = stringResource(Res.string.backup_reset_success)
-
     val backupPicker = rememberBackupFilePicker(
         onExportResult = { result ->
             result.onSuccess {
-                viewModel.reportStatusMessage(exportSuccessMsg)
-            }.onFailure { err ->
-                viewModel.reportStatusMessage(err.message ?: "Export failed.")
+                viewModel.reportStatus(SettingsStatus.EXPORT_SUCCESS)
+            }.onFailure {
+                viewModel.reportStatus(SettingsStatus.EXPORT_FAILED)
             }
         },
         onImportLoaded = { result ->
             result.onSuccess { rawJson ->
                 pendingRestoreJson = rawJson
-            }.onFailure { err ->
-                viewModel.reportStatusMessage(err.message ?: "Unable to read selected file.")
+            }.onFailure {
+                viewModel.reportStatus(SettingsStatus.IMPORT_READ_FAILED)
             }
         },
     )
 
-    LaunchedEffect(state.statusMessage) {
-        val msg = state.statusMessage ?: return@LaunchedEffect
+    val resolvedStatusMessage = state.status?.let { status ->
+        when (status) {
+            SettingsStatus.EXPORT_SUCCESS -> stringResource(Res.string.backup_export_success)
+            SettingsStatus.EXPORT_FAILED -> stringResource(Res.string.error_backup_export_failed)
+            SettingsStatus.IMPORT_READ_FAILED -> stringResource(Res.string.error_backup_read_failed)
+            SettingsStatus.RESTORE_SUCCESS -> stringResource(Res.string.backup_restore_success)
+            SettingsStatus.RESTORE_EMPTY_FILE -> stringResource(Res.string.error_backup_empty)
+            SettingsStatus.RESTORE_INVALID_JSON -> stringResource(Res.string.error_backup_invalid_json)
+            SettingsStatus.RESTORE_UNSUPPORTED_VERSION -> stringResource(Res.string.error_backup_unsupported_version)
+            SettingsStatus.RESTORE_INVALID_DATA -> stringResource(Res.string.error_backup_invalid_data)
+            SettingsStatus.RESTORE_FAILED -> stringResource(Res.string.error_backup_restore_failed)
+            SettingsStatus.RESET_SUCCESS -> stringResource(Res.string.backup_reset_success)
+            SettingsStatus.RESET_FAILED -> stringResource(Res.string.error_backup_reset_failed)
+        }
+    }
+
+    LaunchedEffect(state.status, resolvedStatusMessage) {
+        val msg = resolvedStatusMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
-        viewModel.consumeStatusMessage()
+        viewModel.consumeStatus()
     }
 
     Scaffold(
@@ -358,8 +378,8 @@ fun SettingsScreen(
                                 .onSuccess { json ->
                                     backupPicker.launchExport("simple-breathe-backup.json", json)
                                 }
-                                .onFailure { err ->
-                                    viewModel.reportStatusMessage(err.message ?: "Export failed.")
+                                .onFailure {
+                                    viewModel.reportStatus(SettingsStatus.EXPORT_FAILED)
                                 }
                         }
                     },
@@ -442,7 +462,7 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         showResetDialog = false
-                        viewModel.resetAllData(resetSuccessMsg)
+                        viewModel.resetAllData()
                     },
                 ) {
                     Text(
@@ -468,7 +488,7 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         pendingRestoreJson = null
-                        viewModel.restoreBackupJson(rawJson, restoreSuccessMsg)
+                        viewModel.restoreBackupJson(rawJson)
                     },
                 ) {
                     Text(stringResource(Res.string.action_restore))

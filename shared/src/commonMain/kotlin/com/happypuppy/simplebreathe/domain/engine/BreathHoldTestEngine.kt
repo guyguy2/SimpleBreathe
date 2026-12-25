@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,14 +63,17 @@ sealed interface BreathHoldEvent {
 
 class BreathHoldTestEngine(
     private val clock: MonotonicClock,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val nowEpochMs: () -> Long = { currentEpochMs() },
     private val tickIntervalMs: Long = 20L,
 ) {
     private val _state = MutableStateFlow(BreathHoldState())
     val state: StateFlow<BreathHoldState> = _state.asStateFlow()
 
-    private val _events = MutableSharedFlow<BreathHoldEvent>(extraBufferCapacity = 32)
+    private val _events = MutableSharedFlow<BreathHoldEvent>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     val events: SharedFlow<BreathHoldEvent> = _events.asSharedFlow()
 
     private var tickerJob: Job? = null
@@ -136,6 +140,7 @@ class BreathHoldTestEngine(
             return
         }
 
+        var settledPhase: BreathHoldPhase? = null
         while (currentPhase != BreathHoldPhase.HOLDING && elapsedInPhase >= phaseDurationMs) {
             val overshoot = elapsedInPhase - phaseDurationMs
             val next = nextPrepTransition(plan)
@@ -143,12 +148,12 @@ class BreathHoldTestEngine(
             currentPrepCycle = next.prepCycle
             phaseDurationMs = next.durationMs
             phaseStartElapsedMs = now - overshoot
-
-            _events.tryEmit(BreathHoldEvent.PhaseEntered(currentPhase))
+            settledPhase = currentPhase
             elapsedInPhase = overshoot
         }
 
         publishState(elapsedInPhaseMs = elapsedInPhase)
+        settledPhase?.let { _events.tryEmit(BreathHoldEvent.PhaseEntered(it)) }
     }
 
     fun stopAndSave(): Boolean {

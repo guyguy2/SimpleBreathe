@@ -1,6 +1,8 @@
 package com.happypuppy.simplebreathe.core.audio
 
 import com.happypuppy.simplebreathe.domain.model.CueMode
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFAudio.AVAudioPlayer
 import platform.AVFAudio.AVSpeechBoundary
@@ -15,8 +17,9 @@ import platform.Foundation.localeIdentifier
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class)
 class IosAudioCuePlayer : AudioCuePlayer {
+    private val cueGeneration = AtomicLong(0L)
     private val bellPlayers = mutableMapOf<BellSound, AVAudioPlayer>()
     private var activeBellPlayer: AVAudioPlayer? = null
     private var synthesizer: AVSpeechSynthesizer? = null
@@ -31,16 +34,24 @@ class IosAudioCuePlayer : AudioCuePlayer {
 
     override fun playCue(cue: CueType, mode: CueMode, muted: Boolean) {
         if (muted || mode == CueMode.OFF) return
-        IosAudioSessionHelper.activatePlaybackSessionAsync {
+        val token = cueGeneration.load()
+        dispatch_async(IosAudioSessionHelper.audioQueue) {
+            if (cueGeneration.load() != token) return@dispatch_async
+            IosAudioSessionHelper.activatePlaybackSessionOnAudioQueue()
+            if (cueGeneration.load() != token) return@dispatch_async
             when (mode) {
                 CueMode.OFF -> Unit
                 CueMode.BELL -> playBell(AudioCatalog.bellSoundFor(cue))
-                CueMode.VOICE -> dispatch_async(dispatch_get_main_queue()) { speak(cue.speechText) }
+                CueMode.VOICE -> dispatch_async(dispatch_get_main_queue()) {
+                    if (cueGeneration.load() != token) return@dispatch_async
+                    speak(cue.speechText)
+                }
             }
         }
     }
 
     override fun stopCurrent() {
+        cueGeneration.addAndFetch(1L)
         dispatch_async(IosAudioSessionHelper.audioQueue) {
             runCatching {
                 activeBellPlayer?.stop()
@@ -59,6 +70,7 @@ class IosAudioCuePlayer : AudioCuePlayer {
     }
 
     override fun release() {
+        cueGeneration.addAndFetch(1L)
         dispatch_async(IosAudioSessionHelper.audioQueue) {
             runCatching {
                 activeBellPlayer?.stop()

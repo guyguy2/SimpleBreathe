@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simplebreathe.core.ui.theme.DurationFormatters
 import com.happypuppy.simplebreathe.core.ui.theme.darkModeCardBorder
@@ -184,34 +187,36 @@ fun ProgressScreen(
             )
         }
 
-        if (isLargeFont) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                metricTiles.forEach { item ->
-                    MetricTile(
-                        label = item.label,
-                        value = item.value,
-                        footnote = item.footnote,
-                        allowWrap = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            if (fontScale >= 1.3f || maxWidth < 380.dp) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    metricTiles.forEach { item ->
+                        MetricTile(
+                            label = item.label,
+                            value = item.value,
+                            footnote = item.footnote,
+                            allowWrap = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                metricTiles.forEach { item ->
-                    MetricTile(
-                        label = item.label,
-                        value = item.value,
-                        footnote = item.footnote,
-                        allowWrap = false,
-                        modifier = Modifier.weight(1f),
-                    )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    metricTiles.forEach { item ->
+                        MetricTile(
+                            label = item.label,
+                            value = item.value,
+                            footnote = item.footnote,
+                            allowWrap = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -362,13 +367,27 @@ private fun MetricTile(
                 maxLines = if (allowWrap) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = if (allowWrap) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (allowWrap) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                BasicText(
+                    text = value,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        color = MaterialTheme.colorScheme.primary,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 14.sp,
+                        maxFontSize = 20.sp,
+                    ),
+                )
+            }
             if (!footnote.isNullOrBlank()) {
                 Text(
                     text = footnote,

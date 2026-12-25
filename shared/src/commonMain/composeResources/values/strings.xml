@@ -173,6 +173,14 @@
     <string name="backup_export_success">Backup exported successfully.</string>
     <string name="backup_restore_success">Backup restored successfully.</string>
     <string name="backup_reset_success">All data reset to defaults.</string>
+    <string name="error_backup_empty">The selected backup file is empty.</string>
+    <string name="error_backup_invalid_json">The selected file is not a valid backup.</string>
+    <string name="error_backup_unsupported_version">This backup version is not supported.</string>
+    <string name="error_backup_invalid_data">The backup file contains invalid exercise or session data.</string>
+    <string name="error_backup_read_failed">Unable to read the selected backup file.</string>
+    <string name="error_backup_export_failed">Unable to export backup. Please try again.</string>
+    <string name="error_backup_restore_failed">Unable to restore backup. Please try again.</string>
+    <string name="error_backup_reset_failed">Unable to reset data. Please try again.</string>
     <string name="about_version_format">Version %1$s</string>
     <string name="about_tagline">Calm, offline-first guided breathing and breath holds.</string>
     <string name="about_trust_badge">Offline &#183; Ad-free &#183; No data collected</string>

@@ -294,3 +294,9 @@ actual fun ApplyPlatformThemeSideEffects(
             }
     }
 }
+
+@Composable
+actual fun RequestNotificationPermissionEffect(shouldRequest: Boolean) = Unit
+
+@Composable
+actual fun ForceLightSystemBarsEffect() = Unit

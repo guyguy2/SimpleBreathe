@@ -4,6 +4,7 @@ import com.happypuppy.simplebreathe.core.audio.BreathingServiceBridge
 import com.happypuppy.simplebreathe.core.time.MonotonicClock
 import com.happypuppy.simplebreathe.core.time.SystemMonotonicClock
 import com.happypuppy.simplebreathe.data.backup.BackupManager
+import com.happypuppy.simplebreathe.data.backup.BackupOperations
 import com.happypuppy.simplebreathe.data.local.BreatheDatabase
 import com.happypuppy.simplebreathe.data.prefs.UserPreferencesRepository
 import com.happypuppy.simplebreathe.data.prefs.UserPreferencesStore
@@ -17,6 +18,7 @@ import com.happypuppy.simplebreathe.feature.progress.ProgressViewModel
 import com.happypuppy.simplebreathe.feature.session.BreathingSessionViewModel
 import com.happypuppy.simplebreathe.feature.settings.SettingsViewModel
 import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val sharedModule = module {
@@ -25,7 +27,7 @@ val sharedModule = module {
     single<UserPreferencesStore> { UserPreferencesRepository(get()) }
     single { ExerciseRepository(get()) }
     single { ProgressRepository(get()) }
-    single { BackupManager(get(), get()) }
+    single { BackupManager(get(), get()) } bind BackupOperations::class
 
     single<MonotonicClock> { SystemMonotonicClock() }
     factory { CalculateStreakUseCase() }

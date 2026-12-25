@@ -1,12 +1,16 @@
 package com.happypuppy.simplebreathe.core.audio
 
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFAudio.AVAudioPlayer
 import platform.Foundation.NSBundle
 import platform.darwin.dispatch_async
+import platform.darwin.dispatch_sync
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class)
 class IosAmbientSoundPlayer : AmbientSoundPlayer {
+    private val generation = AtomicLong(0L)
     private var player: AVAudioPlayer? = null
     private var currentTrackId: String? = null
     private var userGain: Float = 0.5f
@@ -15,7 +19,9 @@ class IosAmbientSoundPlayer : AmbientSoundPlayer {
     private var isPausedBySession: Boolean = false
 
     override fun startOrUpdate(trackId: String?, gain: Float, muted: Boolean) {
+        val token = generation.addAndFetch(1L)
         dispatch_async(IosAudioSessionHelper.audioQueue) {
+            if (generation.load() != token) return@dispatch_async
             userGain = gain.coerceIn(0f, 1f)
             isMuted = muted
             val track = AudioCatalog.findAmbientTrack(trackId)
@@ -27,24 +33,28 @@ class IosAmbientSoundPlayer : AmbientSoundPlayer {
             }
 
             runCatching {
-                IosAudioSessionHelper.activatePlaybackSessionAsync {
-                    if (currentTrackId != track.id || player == null) {
-                        player?.stop()
-                        currentTrackId = track.id
-                        val url = NSBundle.mainBundle.URLForResource(
-                            name = track.resourceName,
-                            withExtension = "wav",
-                        ) ?: return@activatePlaybackSessionAsync
-                        val newPlayer = AVAudioPlayer(contentsOfURL = url, error = null)
-                        newPlayer.numberOfLoops = -1
-                        newPlayer.prepareToPlay()
-                        player = newPlayer
-                    }
+                IosAudioSessionHelper.activatePlaybackSessionOnAudioQueue()
+                if (generation.load() != token) return@dispatch_async
+                if (currentTrackId != track.id || player == null) {
+                    player?.stop()
+                    player = null
+                    currentTrackId = null
+                    val url = NSBundle.mainBundle.URLForResource(
+                        name = track.resourceName,
+                        withExtension = "wav",
+                    ) ?: return@dispatch_async
+                    val newPlayer = AVAudioPlayer(contentsOfURL = url, error = null)
+                    newPlayer.numberOfLoops = -1
+                    newPlayer.prepareToPlay()
+                    if (generation.load() != token) return@dispatch_async
+                    currentTrackId = track.id
+                    player = newPlayer
+                }
 
-                    applyEffectiveVolume()
-                    if (!isPausedBySession) {
-                        player?.play()
-                    }
+                applyEffectiveVolume()
+                if (generation.load() != token) return@dispatch_async
+                if (!isPausedBySession) {
+                    player?.play()
                 }
             }
         }
@@ -89,6 +99,7 @@ class IosAmbientSoundPlayer : AmbientSoundPlayer {
     }
 
     override fun stop() {
+        generation.addAndFetch(1L)
         dispatch_async(IosAudioSessionHelper.audioQueue) {
             isPausedBySession = false
             currentTrackId = null
@@ -100,6 +111,14 @@ class IosAmbientSoundPlayer : AmbientSoundPlayer {
 
     override fun release() {
         stop()
+    }
+
+    internal fun hasActivePlayerForTesting(): Boolean {
+        var active = false
+        dispatch_sync(IosAudioSessionHelper.audioQueue) {
+            active = player != null || currentTrackId != null
+        }
+        return active
     }
 
     private fun applyEffectiveVolume() {

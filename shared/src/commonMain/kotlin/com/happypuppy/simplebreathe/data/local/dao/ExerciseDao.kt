@@ -34,7 +34,7 @@ interface ExerciseDao {
     suspend fun insert(entity: ExerciseEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(entities: List<ExerciseEntity>)
+    suspend fun insertAll(entities: List<ExerciseEntity>): List<Long>
 
     @Update
     suspend fun update(entity: ExerciseEntity)

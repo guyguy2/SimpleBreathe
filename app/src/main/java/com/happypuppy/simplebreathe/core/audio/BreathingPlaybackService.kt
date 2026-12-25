@@ -4,14 +4,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import com.happypuppy.simplebreathe.MainActivity
 import com.happypuppy.simplebreathe.R
 import org.koin.android.ext.android.inject
@@ -32,27 +32,22 @@ class AndroidPlaybackSessionController(
     }
 }
 
-class BreathingPlaybackService : MediaSessionService() {
+class BreathingPlaybackService : Service() {
 
-    private val ambientSoundPlayer: AndroidAmbientSoundPlayer by inject()
     private val serviceBridge: BreathingServiceBridge by inject()
 
-    private var mediaSession: MediaSession? = null
+    private var isInForeground: Boolean = false
     private var currentTitle: String = "Simple Breathe"
     private var currentPaused: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        val player = ambientSoundPlayer.getOrCreatePlayer()
-        mediaSession = MediaSession.Builder(this, player).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        mediaSession
+    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_START_OR_UPDATE -> {
                 currentTitle = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.app_name)
@@ -61,12 +56,24 @@ class BreathingPlaybackService : MediaSessionService() {
             }
 
             ACTION_TOGGLE_PAUSE -> {
+                if (!isInForeground) {
+                    promoteForeground(buildNotification(currentTitle, currentPaused))
+                }
                 serviceBridge.onTogglePause?.invoke()
             }
 
-            ACTION_STOP -> {
-                serviceBridge.onStopSession?.invoke()
+            ACTION_STOP, null -> {
+                if (!isInForeground) {
+                    promoteForeground(buildNotification(currentTitle, currentPaused))
+                }
+                val fromNotification = intent?.action == ACTION_STOP &&
+                    intent.getBooleanExtra(EXTRA_FROM_NOTIFICATION, true)
+                isServiceActiveOrStarting = false
+                if (fromNotification) {
+                    serviceBridge.onStopSession?.invoke()
+                }
                 stopForegroundCompat()
+                isInForeground = false
                 stopSelf()
             }
         }
@@ -74,28 +81,45 @@ class BreathingPlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        isServiceActiveOrStarting = false
         serviceBridge.onStopSession?.invoke()
         stopForegroundCompat()
+        isInForeground = false
         stopSelf()
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        mediaSession?.release()
-        mediaSession = null
+        isInForeground = false
+        isServiceActiveOrStarting = false
         stopForegroundCompat()
         super.onDestroy()
     }
 
-    private fun promoteForeground(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+    private fun promoteForeground(notification: Notification): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            isInForeground = true
+            true
+        } catch (_: IllegalStateException) {
+            // Includes ForegroundServiceStartNotAllowedException on API 31+.
+            isInForeground = false
+            isServiceActiveOrStarting = false
+            stopSelf()
+            false
+        } catch (_: SecurityException) {
+            isInForeground = false
+            isServiceActiveOrStarting = false
+            stopSelf()
+            false
         }
     }
 
@@ -128,7 +152,9 @@ class BreathingPlaybackService : MediaSessionService() {
         val stopIntent = PendingIntent.getService(
             this,
             2,
-            Intent(this, BreathingPlaybackService::class.java).setAction(ACTION_STOP),
+            Intent(this, BreathingPlaybackService::class.java)
+                .setAction(ACTION_STOP)
+                .putExtra(EXTRA_FROM_NOTIFICATION, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -171,6 +197,10 @@ class BreathingPlaybackService : MediaSessionService() {
         private const val ACTION_STOP = "com.happypuppy.simplebreathe.action.STOP"
         private const val EXTRA_TITLE = "extra_title"
         private const val EXTRA_PAUSED = "extra_paused"
+        private const val EXTRA_FROM_NOTIFICATION = "extra_from_notification"
+
+        @Volatile
+        private var isServiceActiveOrStarting: Boolean = false
 
         fun startOrUpdate(context: Context, title: String, isPaused: Boolean) {
             val intent = Intent(context, BreathingPlaybackService::class.java).apply {
@@ -178,18 +208,29 @@ class BreathingPlaybackService : MediaSessionService() {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_PAUSED, isPaused)
             }
+            isServiceActiveOrStarting = true
             try {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
             } catch (_: IllegalStateException) {
-                // App may be background-restricted when starting FGS; ignore safely.
+                isServiceActiveOrStarting = false
+            } catch (_: SecurityException) {
+                isServiceActiveOrStarting = false
             }
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context, BreathingPlaybackService::class.java).apply {
+            if (!isServiceActiveOrStarting) return
+            isServiceActiveOrStarting = false
+            val appContext = context.applicationContext
+            val stopIntent = Intent(appContext, BreathingPlaybackService::class.java).apply {
                 action = ACTION_STOP
+                putExtra(EXTRA_FROM_NOTIFICATION, false)
             }
-            context.applicationContext.stopService(intent)
+            try {
+                appContext.startService(stopIntent)
+            } catch (_: IllegalStateException) {
+                appContext.stopService(stopIntent)
+            }
         }
     }
 }

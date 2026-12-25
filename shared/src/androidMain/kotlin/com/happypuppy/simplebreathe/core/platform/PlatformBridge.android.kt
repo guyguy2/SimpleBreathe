@@ -1,9 +1,13 @@
 package com.happypuppy.simplebreathe.core.platform
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -22,7 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import com.happypuppy.simplebreathe.domain.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -204,4 +211,78 @@ actual fun ApplyPlatformThemeSideEffects(
             },
         )
     }
+}
+
+private var notificationPermissionRequestedInSession: Boolean = false
+
+fun shouldRequestNotificationPermission(
+    sdkInt: Int,
+    isAudioActive: Boolean,
+    isGranted: Boolean,
+    alreadyRequested: Boolean,
+): Boolean = sdkInt >= Build.VERSION_CODES.TIRAMISU &&
+    isAudioActive &&
+    !isGranted &&
+    !alreadyRequested
+
+@Composable
+actual fun RequestNotificationPermissionEffect(shouldRequest: Boolean) {
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        // Session continues regardless of notification permission result.
+    }
+
+    LaunchedEffect(shouldRequest, context) {
+        if (!shouldRequest || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return@LaunchedEffect
+        }
+        val isGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (
+            shouldRequestNotificationPermission(
+                sdkInt = Build.VERSION.SDK_INT,
+                isAudioActive = shouldRequest,
+                isGranted = isGranted,
+                alreadyRequested = notificationPermissionRequestedInSession,
+            )
+        ) {
+            notificationPermissionRequestedInSession = true
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}
+
+@Composable
+actual fun ForceLightSystemBarsEffect() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val prevLightStatus = controller?.isAppearanceLightStatusBars
+        val prevLightNav = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
+        }
+        onDispose {
+            if (controller != null) {
+                if (prevLightStatus != null) {
+                    controller.isAppearanceLightStatusBars = prevLightStatus
+                }
+                if (prevLightNav != null) {
+                    controller.isAppearanceLightNavigationBars = prevLightNav
+                }
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

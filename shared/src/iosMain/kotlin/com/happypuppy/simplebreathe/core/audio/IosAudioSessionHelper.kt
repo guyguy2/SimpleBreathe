@@ -12,13 +12,17 @@ import platform.darwin.dispatch_queue_create
 internal object IosAudioSessionHelper {
     val audioQueue = dispatch_queue_create("com.happypuppy.simplebreathe.audio", null)
 
+    fun activatePlaybackSessionOnAudioQueue() {
+        runCatching {
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(AVAudioSessionCategoryPlayback, error = null)
+            session.setActive(true, error = null)
+        }
+    }
+
     fun activatePlaybackSessionAsync(onReady: (() -> Unit)? = null) {
         dispatch_async(audioQueue) {
-            runCatching {
-                val session = AVAudioSession.sharedInstance()
-                session.setCategory(AVAudioSessionCategoryPlayback, error = null)
-                session.setActive(true, error = null)
-            }
+            activatePlaybackSessionOnAudioQueue()
             onReady?.invoke()
         }
     }

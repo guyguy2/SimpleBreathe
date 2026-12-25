@@ -112,6 +112,7 @@ fun ExerciseQuickSettingsSheet(
                     ) {
                         FilledTonalIconButton(
                             onClick = { if (cycles > 1) cycles -= 1 },
+                            enabled = cycles > 1,
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
@@ -125,6 +126,7 @@ fun ExerciseQuickSettingsSheet(
                         )
                         FilledTonalIconButton(
                             onClick = { if (cycles < 60) cycles += 1 },
+                            enabled = cycles < 60,
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
@@ -167,6 +169,7 @@ fun ExerciseQuickSettingsSheet(
                     ) {
                         FilledTonalIconButton(
                             onClick = { if (prepCycles > 0) prepCycles -= 1 },
+                            enabled = prepCycles > 0,
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
@@ -180,6 +183,7 @@ fun ExerciseQuickSettingsSheet(
                         )
                         FilledTonalIconButton(
                             onClick = { if (prepCycles < 5) prepCycles += 1 },
+                            enabled = prepCycles < 5,
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(

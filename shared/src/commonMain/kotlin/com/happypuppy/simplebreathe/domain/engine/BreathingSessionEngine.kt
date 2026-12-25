@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,14 +73,17 @@ sealed interface BreathingSessionEvent {
 
 class BreathingSessionEngine(
     private val clock: MonotonicClock,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val nowEpochMs: () -> Long = { currentEpochMs() },
     private val tickIntervalMs: Long = 20L,
 ) {
     private val _state = MutableStateFlow(BreathingSessionState())
     val state: StateFlow<BreathingSessionState> = _state.asStateFlow()
 
-    private val _events = MutableSharedFlow<BreathingSessionEvent>(extraBufferCapacity = 32)
+    private val _events = MutableSharedFlow<BreathingSessionEvent>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     val events: SharedFlow<BreathingSessionEvent> = _events.asSharedFlow()
 
     private var tickerJob: Job? = null
@@ -149,6 +153,7 @@ class BreathingSessionEngine(
 
         val now = clock.elapsedRealtimeMs()
         var elapsedInPhase = ((now - phaseStartElapsedMs) - pausedInPhaseMs).coerceAtLeast(0L)
+        var settledPhase: SessionPhase? = null
 
         while (elapsedInPhase >= phaseDurationMs && currentPhase != SessionPhase.COMPLETED) {
             val overshoot = elapsedInPhase - phaseDurationMs
@@ -162,8 +167,7 @@ class BreathingSessionEngine(
             phaseDurationMs = next.durationMs
             phaseStartElapsedMs = now - overshoot
             pausedInPhaseMs = 0L
-
-            _events.tryEmit(BreathingSessionEvent.PhaseEntered(currentPhase))
+            settledPhase = currentPhase
 
             if (currentPhase == SessionPhase.COMPLETED) {
                 tickerJob?.cancel()
@@ -182,6 +186,7 @@ class BreathingSessionEngine(
                     isPaused = false,
                     isRunning = false,
                 )
+                _events.tryEmit(BreathingSessionEvent.PhaseEntered(SessionPhase.COMPLETED))
                 _events.tryEmit(
                     BreathingSessionEvent.SessionCompleted(
                         exerciseId = plan.exerciseId,
@@ -197,6 +202,7 @@ class BreathingSessionEngine(
         }
 
         publishState(elapsedInPhaseMs = elapsedInPhase)
+        settledPhase?.let { _events.tryEmit(BreathingSessionEvent.PhaseEntered(it)) }
     }
 
     fun pause() {

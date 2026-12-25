@@ -49,3 +49,9 @@ expect fun ApplyPlatformThemeSideEffects(
     themeMode: ThemeMode,
     darkTheme: Boolean,
 )
+
+@Composable
+expect fun RequestNotificationPermissionEffect(shouldRequest: Boolean)
+
+@Composable
+expect fun ForceLightSystemBarsEffect()

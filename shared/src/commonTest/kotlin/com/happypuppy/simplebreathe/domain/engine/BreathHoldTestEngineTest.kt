@@ -133,4 +133,38 @@ class BreathHoldTestEngineTest {
             expectNoEvents()
         }
     }
+
+    @Test
+    fun multiPrepCatchUpTickCoalescesSkippedPhasesToHolding() = runTest {
+        val clock = HoldFakeClock(0L)
+        val engine = BreathHoldTestEngine(
+            clock = clock,
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val plan = BreathHoldPlan(
+            exerciseId = 4L,
+            title = "Breath Hold Test",
+            colorArgb = 0xFF2C6450L,
+            prepCycles = 2,
+            prepInhaleMs = 4_000L,
+            prepExhaleMs = 4_000L,
+            relaxDurationMs = 3_000L,
+            deepBreathDurationMs = 3_000L,
+        )
+
+        engine.events.test {
+            engine.start(backgroundScope, plan, startInstantly = false)
+            assertEquals(BreathHoldEvent.PhaseEntered(BreathHoldPhase.RELAX), awaitItem())
+
+            // Total prep: RELAX (3s) + 2 x (4s + 4s) + DEEP_BREATH (3s) = 22s; jump 27s -> 5s into HOLDING.
+            clock.advanceBy(27_000L)
+            engine.tick()
+
+            assertEquals(BreathHoldEvent.PhaseEntered(BreathHoldPhase.HOLDING), awaitItem())
+            assertEquals(BreathHoldPhase.HOLDING, engine.state.value.phase)
+            assertEquals(5_000L, engine.state.value.holdElapsedMs)
+            assertTrue(engine.state.value.isRunning)
+            expectNoEvents()
+        }
+    }
 }
