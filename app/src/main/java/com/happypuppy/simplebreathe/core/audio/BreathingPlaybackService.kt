@@ -136,7 +136,7 @@ class BreathingPlaybackService : MediaSessionService() {
         val statusText = if (isPaused) "Session paused" else "Breathing session active"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(statusText)
             .setContentIntent(openAppIntent)

@@ -50,7 +50,7 @@ class SplashThemeGuardTest {
         assertTrue("Theme.SimpleBreathe.Starting missing in values/themes.xml", "Theme.SimpleBreathe.Starting" in themes)
         assertTrue("parent Theme.SplashScreen missing", "Theme.SplashScreen" in themes)
         assertTrue("windowSplashScreenBackground missing", "windowSplashScreenBackground" in themes)
-        assertTrue("windowSplashScreenAnimatedIcon missing", "@drawable/ic_launcher_foreground" in themes)
+        assertTrue("windowSplashScreenAnimatedIcon missing", "@drawable/ic_splash" in themes)
         assertTrue("postSplashScreenTheme missing", "@style/Theme.SimpleBreathe" in themes)
 
         val nightThemes = resolveAppPath("src/main/res/values-night/themes.xml").readText()
