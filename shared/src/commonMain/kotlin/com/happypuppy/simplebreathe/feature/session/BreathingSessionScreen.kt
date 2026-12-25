@@ -2,18 +2,23 @@ package com.happypuppy.simplebreathe.feature.session
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
@@ -42,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +83,7 @@ import com.happypuppy.simplebreathe.resources.session_paused
 import com.happypuppy.simplebreathe.resources.session_prep_progress
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BreathingSessionScreen(
     exerciseId: Long,
@@ -120,18 +127,25 @@ fun BreathingSessionScreen(
         alpha = 1f,
     )
 
-    Box(
+    val fontScale = LocalDensity.current.fontScale
+    val isLargeFont = fontScale >= 1.5f
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(baseColor, darkerColor)))
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
+        val viewportHeight = maxHeight
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewportHeight)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -150,9 +164,13 @@ fun BreathingSessionScreen(
 
                 Text(
                     text = state.exercise?.name.orEmpty(),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (isLargeFont) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
                     color = Color.White,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
@@ -192,144 +210,150 @@ fun BreathingSessionScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(0.5f))
-
-            val instructionText = if (state.isBreathHoldTest) {
-                holdInstruction(state.holdState.phase)
-            } else if (state.breathingState.isPaused) {
-                stringResource(Res.string.session_paused)
-            } else {
-                breathingInstruction(state.breathingState.phase)
-            }
-
-            Text(
-                text = instructionText,
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            if (state.isBreathHoldTest) {
-                val hold = state.holdState
-                val motion = when (hold.phase) {
-                    BreathHoldPhase.PREP_INHALE, BreathHoldPhase.DEEP_BREATH -> VisualBreathMotion.EXPANDING
-                    BreathHoldPhase.PREP_EXHALE -> VisualBreathMotion.CONTRACTING
-                    BreathHoldPhase.HOLDING -> VisualBreathMotion.HOLD_FULL
-                    BreathHoldPhase.COMPLETED -> VisualBreathMotion.COMPLETED
-                    BreathHoldPhase.IDLE, BreathHoldPhase.RELAX -> VisualBreathMotion.REST
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                val instructionText = if (state.isBreathHoldTest) {
+                    holdInstruction(state.holdState.phase)
+                } else if (state.breathingState.isPaused) {
+                    stringResource(Res.string.session_paused)
+                } else {
+                    breathingInstruction(state.breathingState.phase)
                 }
-                val primaryText = when (hold.phase) {
-                    BreathHoldPhase.HOLDING, BreathHoldPhase.COMPLETED ->
-                        DurationFormatters.formatStopwatch(hold.holdElapsedMs)
-                    BreathHoldPhase.IDLE -> ""
-                    else -> if (state.preferences.hideCountdown) {
-                        ""
-                    } else {
-                        hold.remainingPhaseSeconds.toString()
+
+                Text(
+                    text = instructionText,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                if (state.isBreathHoldTest) {
+                    val hold = state.holdState
+                    val motion = when (hold.phase) {
+                        BreathHoldPhase.PREP_INHALE, BreathHoldPhase.DEEP_BREATH -> VisualBreathMotion.EXPANDING
+                        BreathHoldPhase.PREP_EXHALE -> VisualBreathMotion.CONTRACTING
+                        BreathHoldPhase.HOLDING -> VisualBreathMotion.HOLD_FULL
+                        BreathHoldPhase.COMPLETED -> VisualBreathMotion.COMPLETED
+                        BreathHoldPhase.IDLE, BreathHoldPhase.RELAX -> VisualBreathMotion.REST
                     }
-                }
-                val secondaryText = when {
-                    hold.phase == BreathHoldPhase.COMPLETED ->
-                        stringResource(
-                            Res.string.session_hold_result,
-                            DurationFormatters.formatHoldSeconds(hold.holdElapsedMs / 1000.0),
-                        )
-                    hold.phase == BreathHoldPhase.PREP_INHALE || hold.phase == BreathHoldPhase.PREP_EXHALE ->
-                        if (state.preferences.hideCycleIndicator || hold.totalPrepCycles == 0) {
-                            null
+                    val primaryText = when (hold.phase) {
+                        BreathHoldPhase.HOLDING, BreathHoldPhase.COMPLETED ->
+                            DurationFormatters.formatStopwatch(hold.holdElapsedMs)
+                        BreathHoldPhase.IDLE -> ""
+                        else -> if (state.preferences.hideCountdown) {
+                            ""
                         } else {
+                            hold.remainingPhaseSeconds.toString()
+                        }
+                    }
+                    val secondaryText = when {
+                        hold.phase == BreathHoldPhase.COMPLETED ->
                             stringResource(
-                                Res.string.session_prep_progress,
-                                hold.currentPrepCycle,
-                                hold.totalPrepCycles,
+                                Res.string.session_hold_result,
+                                DurationFormatters.formatHoldSeconds(hold.holdElapsedMs / 1000.0),
+                            )
+                        hold.phase == BreathHoldPhase.PREP_INHALE || hold.phase == BreathHoldPhase.PREP_EXHALE ->
+                            if (state.preferences.hideCycleIndicator || hold.totalPrepCycles == 0) {
+                                null
+                            } else {
+                                stringResource(
+                                    Res.string.session_prep_progress,
+                                    hold.currentPrepCycle,
+                                    hold.totalPrepCycles,
+                                )
+                            }
+                        else -> null
+                    }
+
+                    BreathingCanvas(
+                        motion = motion,
+                        phaseProgress = hold.phaseProgress,
+                        overallProgress = hold.phaseProgress,
+                        centerPrimaryText = primaryText,
+                        centerSecondaryText = secondaryText,
+                        accessibilityLabel = "$instructionText $primaryText",
+                    )
+                } else {
+                    val br = state.breathingState
+                    val motion = when (br.phase) {
+                        SessionPhase.INHALE -> VisualBreathMotion.EXPANDING
+                        SessionPhase.HOLD_IN -> VisualBreathMotion.HOLD_FULL
+                        SessionPhase.EXHALE -> VisualBreathMotion.CONTRACTING
+                        SessionPhase.HOLD_OUT -> VisualBreathMotion.HOLD_EMPTY
+                        SessionPhase.COMPLETED -> VisualBreathMotion.COMPLETED
+                        SessionPhase.IDLE, SessionPhase.RELAX, SessionPhase.FOCUS -> VisualBreathMotion.REST
+                    }
+                    val overallProgress = if (br.totalPlannedMs > 0L) {
+                        br.elapsedActiveMs.toFloat() / br.totalPlannedMs.toFloat()
+                    } else {
+                        0f
+                    }
+                    val primaryText = when {
+                        br.phase == SessionPhase.COMPLETED -> ""
+                        br.phase == SessionPhase.IDLE -> ""
+                        state.preferences.hideCountdown -> ""
+                        else -> br.remainingPhaseSeconds.toString()
+                    }
+                    val secondaryText = when {
+                        br.phase == SessionPhase.COMPLETED ->
+                            stringResource(
+                                Res.string.session_completed_summary,
+                                DurationFormatters.formatCompactDuration(br.totalPlannedMs / 1000.0),
+                            )
+                        else -> null
+                    }
+
+                    BreathingCanvas(
+                        motion = motion,
+                        phaseProgress = br.phaseProgress,
+                        overallProgress = overallProgress,
+                        centerPrimaryText = primaryText,
+                        centerSecondaryText = secondaryText,
+                        accessibilityLabel = "$instructionText $primaryText",
+                    )
+                }
+
+                if (!state.isBreathHoldTest && state.breathingState.phase != SessionPhase.IDLE) {
+                    val br = state.breathingState
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (!state.preferences.hideCycleIndicator && br.currentCycle > 0) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.session_cycle_progress,
+                                    br.currentCycle,
+                                    br.totalCycles,
+                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = Color.White.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center,
                             )
                         }
-                    else -> null
-                }
-
-                BreathingCanvas(
-                    motion = motion,
-                    phaseProgress = hold.phaseProgress,
-                    overallProgress = hold.phaseProgress,
-                    centerPrimaryText = primaryText,
-                    centerSecondaryText = secondaryText,
-                    accessibilityLabel = "$instructionText $primaryText",
-                )
-            } else {
-                val br = state.breathingState
-                val motion = when (br.phase) {
-                    SessionPhase.INHALE -> VisualBreathMotion.EXPANDING
-                    SessionPhase.HOLD_IN -> VisualBreathMotion.HOLD_FULL
-                    SessionPhase.EXHALE -> VisualBreathMotion.CONTRACTING
-                    SessionPhase.HOLD_OUT -> VisualBreathMotion.HOLD_EMPTY
-                    SessionPhase.COMPLETED -> VisualBreathMotion.COMPLETED
-                    SessionPhase.IDLE, SessionPhase.RELAX, SessionPhase.FOCUS -> VisualBreathMotion.REST
-                }
-                val overallProgress = if (br.totalPlannedMs > 0L) {
-                    br.elapsedActiveMs.toFloat() / br.totalPlannedMs.toFloat()
-                } else {
-                    0f
-                }
-                val primaryText = when {
-                    br.phase == SessionPhase.COMPLETED -> ""
-                    br.phase == SessionPhase.IDLE -> ""
-                    state.preferences.hideCountdown -> ""
-                    else -> br.remainingPhaseSeconds.toString()
-                }
-                val secondaryText = when {
-                    br.phase == SessionPhase.COMPLETED ->
-                        stringResource(
-                            Res.string.session_completed_summary,
-                            DurationFormatters.formatCompactDuration(br.totalPlannedMs / 1000.0),
-                        )
-                    else -> null
-                }
-
-                BreathingCanvas(
-                    motion = motion,
-                    phaseProgress = br.phaseProgress,
-                    overallProgress = overallProgress,
-                    centerPrimaryText = primaryText,
-                    centerSecondaryText = secondaryText,
-                    accessibilityLabel = "$instructionText $primaryText",
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            if (!state.isBreathHoldTest && state.breathingState.phase != SessionPhase.IDLE) {
-                val br = state.breathingState
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (!state.preferences.hideCycleIndicator && br.currentCycle > 0) {
-                        Text(
-                            text = stringResource(
-                                Res.string.session_cycle_progress,
-                                br.currentCycle,
-                                br.totalCycles,
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White.copy(alpha = 0.9f),
-                        )
-                    }
-                    if (!state.preferences.hideTimer && br.totalPlannedMs > 0L) {
-                        Text(
-                            text = "${DurationFormatters.formatMinutesSeconds(br.elapsedActiveMs)} / " +
-                                DurationFormatters.formatMinutesSeconds(br.totalPlannedMs),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White.copy(alpha = 0.9f),
-                        )
+                        if (!state.preferences.hideTimer && br.totalPlannedMs > 0L) {
+                            Text(
+                                text = "${DurationFormatters.formatMinutesSeconds(br.elapsedActiveMs)} / " +
+                                    DurationFormatters.formatMinutesSeconds(br.totalPlannedMs),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = Color.White.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.weight(1f))
 
             val isCompleted = if (state.isBreathHoldTest) {
                 state.holdState.phase == BreathHoldPhase.COMPLETED
@@ -339,33 +363,73 @@ fun BreathingSessionScreen(
 
             when {
                 isCompleted -> {
-                    Row(
-                        modifier = Modifier
-                            .widthIn(max = 480.dp)
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = viewModel::repeatSession,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    if (isLargeFont) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 480.dp)
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(Icons.Outlined.Replay, contentDescription = null)
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text(stringResource(Res.string.action_repeat))
+                            Button(
+                                onClick = handleExit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = baseColor,
+                                ),
+                            ) {
+                                Icon(Icons.Outlined.Check, contentDescription = null)
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(stringResource(Res.string.action_done))
+                            }
+                            OutlinedButton(
+                                onClick = viewModel::repeatSession,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            ) {
+                                Icon(Icons.Outlined.Replay, contentDescription = null)
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(stringResource(Res.string.action_repeat))
+                            }
                         }
-                        Button(
-                            onClick = handleExit,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = baseColor,
-                            ),
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 480.dp)
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(Icons.Outlined.Check, contentDescription = null)
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text(stringResource(Res.string.action_done))
+                            OutlinedButton(
+                                onClick = viewModel::repeatSession,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            ) {
+                                Icon(Icons.Outlined.Replay, contentDescription = null)
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(stringResource(Res.string.action_repeat))
+                            }
+                            Button(
+                                onClick = handleExit,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = baseColor,
+                                ),
+                            ) {
+                                Icon(Icons.Outlined.Check, contentDescription = null)
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(stringResource(Res.string.action_done))
+                            }
                         }
                     }
                 }
@@ -376,6 +440,7 @@ fun BreathingSessionScreen(
                         modifier = Modifier
                             .widthIn(max = 420.dp)
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .padding(bottom = 16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
@@ -393,7 +458,8 @@ fun BreathingSessionScreen(
                         onClick = viewModel::togglePause,
                         modifier = Modifier
                             .widthIn(max = 320.dp)
-                            .fillMaxWidth(0.65f)
+                            .fillMaxWidth(if (isLargeFont) 1f else 0.65f)
+                            .heightIn(min = 48.dp)
                             .padding(bottom = 16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
@@ -415,6 +481,10 @@ fun BreathingSessionScreen(
                             ),
                         )
                     }
+                }
+
+                else -> {
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }

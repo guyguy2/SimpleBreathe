@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -131,10 +132,20 @@ fun ProgressBarChart(
             }
         }
 
-        val stride = when {
-            buckets.size <= 12 -> 1
-            buckets.size <= 24 -> 4
-            else -> 5
+        val fontScale = LocalDensity.current.fontScale
+        val stride = if (fontScale >= 1.5f) {
+            when {
+                buckets.size <= 7 -> 2
+                buckets.size <= 12 -> 3
+                buckets.size <= 24 -> 6
+                else -> 8
+            }
+        } else {
+            when {
+                buckets.size <= 12 -> 1
+                buckets.size <= 24 -> 4
+                else -> 5
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -146,6 +157,8 @@ fun ProgressBarChart(
                         text = bucket.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -174,18 +176,35 @@ fun BreathingCanvas(
             }
         }
 
+        val fontScale = LocalDensity.current.fontScale
+        val primaryStyle = when {
+            fontScale >= 1.5f && centerPrimaryText.length > 3 ->
+                MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
+            fontScale >= 1.5f ->
+                MaterialTheme.typography.displaySmall
+            else ->
+                MaterialTheme.typography.displayLarge
+        }
+        val secondaryStyle = if (fontScale >= 1.5f) {
+            MaterialTheme.typography.titleSmall
+        } else {
+            MaterialTheme.typography.titleMedium
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.size(210.dp),
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxWidth(0.86f)
+                .padding(horizontal = 8.dp),
         ) {
-            Spacer(modifier = Modifier.weight(1f))
             if (motion == VisualBreathMotion.COMPLETED) {
                 Spacer(modifier = Modifier.height(34.dp))
             }
             if (centerPrimaryText.isNotBlank()) {
                 Text(
                     text = centerPrimaryText,
-                    style = MaterialTheme.typography.displayLarge,
+                    style = primaryStyle,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
@@ -194,12 +213,11 @@ fun BreathingCanvas(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = centerSecondaryText,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = secondaryStyle,
                     color = Color.White.copy(alpha = 0.92f),
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }

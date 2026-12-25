@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Info
@@ -29,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.happypuppy.simplebreathe.core.ui.theme.DurationFormatters
 import com.happypuppy.simplebreathe.domain.model.Exercise
@@ -61,10 +66,14 @@ fun ExerciseQuickSettingsSheet(
         mutableIntStateOf((exercise.prepExhaleMs / 1000L).toInt().coerceIn(2, 10))
     }
 
+    val isLargeFont = LocalDensity.current.fontScale >= 1.5f
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -76,12 +85,8 @@ fun ExerciseQuickSettingsSheet(
 
             if (!exercise.isBreathHoldTest) {
                 val totalMs = exercise.cycleDurationMs * cycles
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
+                val cyclesHeader: @Composable (Modifier) -> Unit = { headerModifier ->
+                    Column(modifier = headerModifier) {
                         Text(
                             text = stringResource(Res.string.quick_settings_cycles),
                             style = MaterialTheme.typography.titleMedium,
@@ -95,7 +100,8 @@ fun ExerciseQuickSettingsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-
+                }
+                val cyclesStepper: @Composable () -> Unit = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,21 +125,32 @@ fun ExerciseQuickSettingsSheet(
                     }
                 }
 
+                if (isLargeFont) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        cyclesHeader(Modifier.fillMaxWidth())
+                        cyclesStepper()
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        cyclesHeader(Modifier.weight(1f))
+                        cyclesStepper()
+                    }
+                }
+
                 Slider(
                     value = cycles.toFloat(),
                     onValueChange = { cycles = it.roundToInt().coerceIn(1, 60) },
                     valueRange = 1f..60f,
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.quick_settings_prep_cycles),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                val prepStepper: @Composable () -> Unit = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -154,6 +171,32 @@ fun ExerciseQuickSettingsSheet(
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null)
                         }
+                    }
+                }
+
+                if (isLargeFont) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.quick_settings_prep_cycles),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        prepStepper()
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.quick_settings_prep_cycles),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        prepStepper()
                     }
                 }
 
@@ -178,31 +221,69 @@ fun ExerciseQuickSettingsSheet(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        onSaveOnly(cycles, prepCycles, prepInhaleSec, prepExhaleSec)
-                        onOpenInfo()
-                    },
-                    modifier = Modifier.weight(1f),
+            if (isLargeFont) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Outlined.Info, contentDescription = null)
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(text = stringResource(Res.string.action_view_info))
-                }
+                    Button(
+                        onClick = {
+                            onSaveAndStart(cycles, prepCycles, prepInhaleSec, prepExhaleSec)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(text = stringResource(Res.string.action_start_session))
+                    }
 
-                Button(
-                    onClick = {
-                        onSaveAndStart(cycles, prepCycles, prepInhaleSec, prepExhaleSec)
-                    },
-                    modifier = Modifier.weight(1f),
+                    OutlinedButton(
+                        onClick = {
+                            onSaveOnly(cycles, prepCycles, prepInhaleSec, prepExhaleSec)
+                            onOpenInfo()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.Info, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(text = stringResource(Res.string.action_view_info))
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Outlined.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(text = stringResource(Res.string.action_start_session))
+                    OutlinedButton(
+                        onClick = {
+                            onSaveOnly(cycles, prepCycles, prepInhaleSec, prepExhaleSec)
+                            onOpenInfo()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.Info, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(text = stringResource(Res.string.action_view_info))
+                    }
+
+                    Button(
+                        onClick = {
+                            onSaveAndStart(cycles, prepCycles, prepInhaleSec, prepExhaleSec)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(text = stringResource(Res.string.action_start_session))
+                    }
                 }
             }
 
